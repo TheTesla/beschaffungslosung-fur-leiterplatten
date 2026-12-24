@@ -78,6 +78,42 @@ def _lagenaufbau(datei: Path) -> dict:
     return erg
 
 
+NUMMER = {"mpn", "mp", "manufacturerpartnumber", "manufacturerproductnumber", "manufacturerpartno", "mfrpartnumber", "mfrpartno", "mfrpn", "mfgpartnumber",
+          "mfgpn", "partnumber", "herstellernummer", "herstellerteilenummer", "herstellerartikelnummer", "manpartno", "manufacturerpn"}
+HERSTELLER = {"manufacturer", "mfr", "mf", "mfg", "hersteller", "manufacturername"}
+ENDUNG = {"", "pn", "partnumber", "partno", "part", "nr", "bestellnummer", "bestellnr", "artikelnummer", "ordernumber", "stocknumber", "sku", "number"}
+
+
+def _felder(fp) -> dict[str, str]:
+    """Zusatzfelder eines Bauteils; KiCad 7 kennt GetProperties, ab KiCad 8 gibt es GetFields."""
+    if hasattr(fp, "GetFields"):
+        roh = {f.GetName(): f.GetText() for f in fp.GetFields()}
+    else:
+        roh = dict(fp.GetProperties())
+    return {re.sub(r"[^a-z0-9]", "", k.lower()): str(v).strip() for k, v in roh.items() if str(v).strip() not in ("", "~")}
+
+
+def bauteile(board) -> tuple[list[dict], list[dict]]:
+    """Gibt Bauteile der Stückliste und Bestückungskoordinaten zurück (Ursprung wie in den Gerberdaten, Y nach oben)."""
+    import pcbnew
+    teile, orte = [], []
+    for fp in board.GetFootprints():
+        f = _felder(fp)
+        if fp.IsBoardOnly() or "dnp" in f or (hasattr(fp, "IsDNP") and fp.IsDNP()):
+            continue
+        gehaeuse = str(fp.GetFPID().GetLibItemName())
+        t = {"ref": fp.GetReference(), "wert": fp.GetValue(), "gehaeuse": gehaeuse, "mpn": next((f[k] for k in f if k in NUMMER), ""),
+             "hersteller": next((f[k] for k in f if k in HERSTELLER), ""),
+             "nr": {d: w for d in ("digikey", "tme", "farnell", "rs") if (w := next((f[k] for k in f if k.startswith(d) and k[len(d):] in ENDUNG), ""))},
+             "tht": bool(fp.GetAttributes() & pcbnew.FP_THROUGH_HOLE), "unten": fp.IsFlipped()}
+        if not fp.IsExcludedFromBOM():
+            teile.append(t)
+        if not fp.IsExcludedFromPosFiles():
+            p = fp.GetPosition()
+            orte.append({**t, "x": round(pcbnew.ToMM(p.x), 4), "y": round(-pcbnew.ToMM(p.y), 4), "winkel": round(fp.GetOrientationDegrees() % 360, 2)})
+    return teile, orte
+
+
 def gerber(board, ziel: Path) -> Path:
     """Schreibt Gerber- und Bohrdaten als ZIP."""
     import pcbnew

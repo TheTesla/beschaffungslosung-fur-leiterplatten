@@ -4,7 +4,7 @@
 <style>
 :root{color-scheme:light dark;--bg:#fff;--fl:#f3f5f7;--tx:#1b2430;--g:#5b6776;--l:#d3d9e0;--a:#1f4e8c;--at:#fff;--b:#d9efd0;--bt:#174d12;--w:#8a4b00;--f:#a61b1b}
 @media(prefers-color-scheme:dark){:root{--bg:#14181d;--fl:#1e242b;--tx:#e6eaef;--g:#a0acb9;--l:#38424d;--a:#8ab8f0;--at:#10151b;--b:#234a22;--bt:#d3f3cb;--w:#f0b565;--f:#ff9c9c}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}label{max-width:100%}main{overflow-wrap:anywhere}th{overflow-wrap:normal}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}
 main{max-width:1200px;margin:auto;padding:24px 20px 60px}h1{font-size:26px;margin:0 0 2px;overflow-wrap:anywhere}h2{font-size:19px;margin:0 0 12px}
 p{margin:0 0 12px}.g{color:var(--g)}.w{color:var(--w)}.f{color:var(--f)}
 form.ein{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;background:var(--fl);padding:16px;border-radius:8px;margin:16px 0}
@@ -17,25 +17,31 @@ th,td{padding:10px 14px;border-bottom:1px solid var(--l);text-align:right;vertic
 tbody tr:last-child>*{border-bottom:0}thead th{background:var(--fl);text-align:center}tbody th{background:var(--fl);position:sticky;left:0}
 thead th:first-child{position:sticky;left:0;z-index:1}td small,th small{display:block;color:var(--g);font-weight:400;font-size:13px}
 td.b{background:var(--b);color:var(--bt);font-weight:700}td.b small{color:inherit}td.x>span{text-decoration:line-through;color:var(--g)}
-th button{padding:3px 9px;font-size:13px;margin-top:4px}.reihe{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+th button{padding:3px 9px;font-size:13px;margin-top:4px}nav{display:flex;gap:6px;margin:18px 0 0;border-bottom:1px solid var(--l);flex-wrap:wrap}nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--g)}nav button[aria-selected=true]{color:var(--tx);border-color:var(--a);font-weight:600}
+#stl td{text-align:left;white-space:normal}#stl td.r{text-align:right;white-space:nowrap}#stl td.t{overflow-wrap:break-word;min-width:110px}#stl input{width:190px}[hidden]{display:none!important}
+.reihe{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
 #lage{min-height:26px;margin:12px 0}ul{margin:6px 0;padding-left:20px;font-size:14px}
 dialog{border:1px solid var(--l);border-radius:10px;background:var(--bg);color:var(--tx);width:min(560px,94vw);padding:22px}dialog::backdrop{background:#0008}
 dialog .fe{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}dialog .breit{grid-column:1/-1}
 label.ha{display:flex;gap:8px;align-items:center}
 </style></head><body><main>
-<h1 id="name">Preisvergleich</h1><p class="g" id="eck"></p><p class="f" id="demo" hidden>Enthält erfundene Demodaten, nicht für echte Beschaffungen verwenden.</p>
+<h1 id="name">Preisvergleich</h1><nav role="tablist" id="nav"></nav><p class="g" id="eck" style="margin-top:14px"></p><p class="f" id="demo" hidden>Enthält erfundene Demodaten, nicht für echte Beschaffungen verwenden.</p>
 <div id="hin"></div>
 <form class="ein" id="ein">
-<label>Oberfläche<select name="oberflaeche"></select></label><label>Lötstopplack<select name="loetstopplack"></select></label><label>Tg<select name="tg"></select></label>
-<label>Stückzahlen<input name="mengen" size="20" required></label><label>PLZ<input name="plz" size="6"></label><label>Lieferort<input name="ort" size="14"></label>
+<label>Oberfläche<select name="oberflaeche"></select></label><label>Lötstopplack<select name="loetstopplack"></select></label><label>Tg<select name="tg"></select></label><label>Umfang<select name="umfang"></select></label>
+<label>Stückzahlen<input name="mengen" size="20" required></label><label>Reserve (%)<input name="reserve" size="4" inputmode="decimal"></label><label>PLZ<input name="plz" size="6"></label><label>Lieferort<input name="ort" size="14"></label>
 <button class="h" id="ab">Preise abrufen</button></form>
 <div id="lage" role="status"></div>
-<section id="erg" hidden><h2>Preis je Stück, brutto einschließlich Versand</h2><div class="roll"><table id="tab"></table></div>
+<section id="erg" hidden><h2 id="ueb"></h2><div class="roll"><table id="tab"></table></div>
 <p class="g" id="leg" style="margin-top:10px"></p><div id="gr"></div>
-<div class="reihe"><button id="neu">Weiteren Anbieter eintragen</button><button id="ais">Design zu AISLER hochladen</button><a class="k" href="datei/Preistabelle.xlsx">Tabelle als Excel</a><button class="h" id="ant">Beschaffungsantrag erstellen</button></div></section>
-<p class="g" style="font-size:14px">Diese Seite läuft nur auf Ihrem Rechner, solange KiCad geöffnet ist. Bestellt wird nichts. Einstellungen: <span id="kf"></span></p>
+<div class="reihe"><button id="neu">Weiteren Anbieter eintragen</button><button id="anf">Angebotsanfrage erstellen</button><button id="ais">Design zu AISLER hochladen</button><a class="k" id="xls">Tabelle als Excel</a><button class="h" id="ant">Beschaffungsantrag erstellen</button></div></section>
+<section id="stl" hidden><h2 style="margin-top:28px">Stückliste</h2><p class="g" id="stt"></p><div class="reihe"><label id="stm">Preise für<select></select></label></div><p id="auf"></p><div class="roll"><table></table></div></section>
+<p class="g" style="font-size:14px;margin-top:20px">Diese Seite läuft nur auf Ihrem Rechner, solange KiCad geöffnet ist. Bestellt wird nichts. Einstellungen: <span id="kf"></span></p>
 </main>
 <dialog id="dp"><form><h2></h2><p id="dpl"></p><div class="fe" id="dpf"></div><p class="f" role="alert"></p><div class="reihe"><button class="h">Speichern</button><button type="button" data-zu>Abbrechen</button></div></form></dialog>
+<dialog id="df"><form><h2>Angebotsanfrage erstellen</h2><p>Erzeugt eine ZIP-Datei mit Anfragetext und Unterlagen. Sie versenden sie selbst, unverändert an alle Anbieter.</p><div class="fe">
+<label>Stückzahl<select name="menge"></select></label><label>Vorgangsnummer<input name="vorgangsnummer" required></label><label>Angebotsfrist<input name="frist" type="date" required></label></div>
+<p class="f" role="alert"></p><div class="reihe"><button class="h">Erstellen</button><button type="button" data-zu>Abbrechen</button></div></form></dialog>
 <dialog id="da"><form><h2>Beschaffungsantrag erstellen</h2><div class="fe">
 <label>Stückzahl<select name="menge"></select></label><label>Vorgangsnummer<input name="vorgangsnummer" required></label>
 <label class="breit">Gegenstand<input name="titel" required></label><label class="breit">Begründung des Bedarfs<textarea name="begruendung" rows="3" required></textarea></label>
@@ -44,18 +50,21 @@ label.ha{display:flex;gap:8px;align-items:center}
 <p class="f" role="alert"></p><div class="reihe"><button class="h">Erstellen</button><button type="button" data-zu>Abbrechen</button></div></form></dialog>
 <script>
 const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e},de=x=>x==null?"":String(x).replace(".",",");
-let z,belegt=false;
-async function ruf(was,d){const r=await fetch(was,d?{method:"POST",body:JSON.stringify(d)}:{}).catch(()=>{throw Error("Keine Verbindung. Ist KiCad noch geöffnet? Bitte dort erneut senden.")});const j=await r.json();if(!r.ok)throw Error(j.fehler);return j}
+const REITER=/*REITER*/[];let z,b=REITER[0][0],belegt=false;
+async function ruf(was,d){const r=await fetch(b+"/"+was,d?{method:"POST",body:JSON.stringify(d)}:{}).catch(()=>{throw Error("Keine Verbindung. Ist KiCad noch geöffnet? Bitte dort erneut senden.")});const j=await r.json();if(!r.ok)throw Error(j.fehler);return j}
 function lage(t,f){$("lage").replaceChildren(el("span",t,f?"f":""))}
 async function tu(text,arbeit,fehler){if(belegt)return;belegt=true;document.querySelectorAll("button").forEach(b=>b.disabled=true);if(text)lage(text);
  try{const j=await arbeit();if(j&&j.zustand){z=j.zustand;zeige()}return j}catch(e){if(text)lage("");if(fehler)fehler.textContent=e.message;else lage(e.message,true)}
  finally{belegt=false;document.querySelectorAll("button").forEach(b=>b.disabled=false)}}
-function fuelle(){const f=$("ein").elements;for(const k in z.auswahl){f[k].replaceChildren(...Object.entries(z.auswahl[k]).map(([w,t])=>{const o=el("option",t);o.value=w;return o}));f[k].value=z.spez[k]}
+const opt=(w,t)=>{const o=el("option",t);o.value=w;return o};
+function fuelle(){const f=$("ein").elements;for(const k of["oberflaeche","loetstopplack","tg","umfang"]){const x=z.felder[k];f[k].parentNode.hidden=!x;if(x){f[k].replaceChildren(...Object.entries(x.auswahl).map(([w,t])=>opt(w,t)));f[k].value=x.wert}}
+ f.reserve.parentNode.hidden=z.reserve==null;f.reserve.value=de(z.reserve);
  f.mengen.value=z.mengen.join(", ");f.plz.value=z.plz;f.ort.value=z.ort}
-function zeige(){const s=z.spez;$("name").textContent=document.title="Preisvergleich "+z.name;
- $("eck").textContent=`${s.lagen} Lagen, ${de(s.laenge_mm)} × ${de(s.breite_mm)} mm, ${de(s.dicke_mm)} mm dick, FR-4, Leiterbahn/Abstand ${s.min_bahn_abstand_mil} mil, Bohrung ab ${de(s.min_bohrung_mm)} mm, Kupfer außen ${s.kupfer_oz*35} µm`+(s.lagen>2?`, innen ${s.kupfer_innen_oz*35} µm`:"");
+function zeige(){$("name").textContent=document.title="Preisvergleich "+z.name;
+ $("eck").textContent=z.beschreibung;$("ueb").textContent=z.ueberschrift;$("xls").href=b+"/datei/Preistabelle.xlsx";
+ $("nav").hidden=REITER.length<2;$("nav").replaceChildren(...REITER.map(([a,t])=>{const k=el("button",t);k.setAttribute("role","tab");k.setAttribute("aria-selected",a==b);k.onclick=()=>wechsle(a);return k}));stueckliste();
  $("demo").hidden=!z.demo;$("kf").textContent=z.konfig;$("ais").hidden=!z.aisler;
- $("hin").replaceChildren();if(z.hinweise.length&&!z.bestaetigt){$("hin").append(el("p","Bitte vor dem Abruf prüfen:","w"));const u=el("ul",null,"w");z.hinweise.forEach(h=>u.append(el("li",h)));$("hin").append(u)}
+ $("hin").replaceChildren();if(z.hinweise.length&&(!z.bestaetigt||z.art=="bestueckung")){$("hin").append(el("p","Bitte vor dem Abruf prüfen:","w"));const u=el("ul",null,"w");z.hinweise.forEach(h=>u.append(el("li",h)));$("hin").append(u)}
  $("erg").hidden=!z.zeilen.length;if(!z.zeilen.length)return;
  const k=el("tr");k.append(el("th","Stückzahl"));z.spalten.forEach(a=>{const h=el("th",a.name);h.scope="col";if(a.automatisch)h.append(el("small","automatisch"));else{const b=el("button","Preis eintragen");b.onclick=()=>preis(a);b.setAttribute("aria-label","Preis eintragen: "+a.name);h.append(el("br"),b)}k.append(h)});
  const kopf=el("thead");kopf.append(k);const t=el("tbody"),gr=new Map;
@@ -63,28 +72,42 @@ function zeige(){const s=z.spez;$("name").textContent=document.title="Preisvergl
   if(c.gueltig)d.append(el("small",`gesamt ${c.gesamt}`+(c.tage!=null?`, ${c.tage} Tage`:"")));else if(c.preis)d.append(el("small","nicht wertbar"));d.title=c.grund;
   if(!c.gueltig&&c.grund!=="kein Angebot"){const s=z.spalten[i].name+": "+c.grund;gr.set(s,[...(gr.get(s)||[]),r.menge])}q.append(d)});t.append(q)});
  $("tab").replaceChildren(kopf,t);
- $("leg").textContent="Grün: günstigster gültiger Preis. Automatische Preise sind unverbindlich."+(z.nur_eu?" Gewertet wird nur Fertigung in der EU.":"")+(z.kurse?" Wechselkurse: "+z.kurse+".":"");
+ $("leg").textContent="Grün: günstigster gültiger Preis. Automatische Preise sind unverbindlich."+(z.nur_eu?(z.art=="bauteile"?" Gewertet wird nur Lieferung aus der EU.":" Gewertet wird nur Fertigung in der EU."):"")+(z.kurse?" Wechselkurse: "+z.kurse+".":"");
  $("gr").replaceChildren();if(gr.size){const u=el("ul",null,"g");gr.forEach((m,s)=>u.append(el("li",s+(m.length<z.zeilen.length?` (${m.join(", ")} Stück)`:""))));$("gr").append(u)}}
+function stueckliste(){const L=z.stueckliste;$("stl").hidden=!L;if(!L)return;const s=$("stm").querySelector("select"),alt=s.value,mit=z.mengen.filter(q=>z.vergleich[q]&&Object.keys(z.vergleich[q].zellen).length);
+ s.replaceChildren(...mit.map(q=>opt(q,q+" Platinen")));if(mit.includes(+alt))s.value=alt;$("stm").hidden=!mit.length;s.onchange=stueckliste;
+ const q=s.value||z.mengen[0],v=z.vergleich[q]||{zellen:{}},namen=mit.length?z.spalten.map(a=>a.name).filter(n=>Object.values(v.zellen).some(c=>c[n])):[],offen=L.filter(p=>!p.mpn&&!p.fest&&!p.aus).length;
+ $("stt").textContent=(offen?`Herstellernummer fehlt bei ${offen} ${offen==1?"Position":"Positionen"}: bitte eintragen, „-“ für nicht zu beschaffende Teile. `:"")+(z.ohne_zugang.length?`Ohne automatische Preise: ${z.ohne_zugang.join(", ")}. Zugangsdaten kommen in die Datei zugang.env neben den Einstellungen.`:"");
+ $("auf").textContent=v.aufteilung?`Jede Position beim günstigsten Distributor: ${v.aufteilung}.`:"";
+ const k=el("tr");["Referenzen","Wert, Gehäuse","Herstellernummer","Bedarf für "+q,...namen].forEach(t=>k.append(el("th",t)));const h=el("thead"),t=el("tbody");h.append(k);
+ L.forEach(p=>{const r=el("tr"),w=el("td",p.wert,"t"),m=el("td",null,"t");w.append(el("small",p.gehaeuse));if(p.fest)m.textContent=p.mpn||"nur Bestellnummer";else{const i=el("input");i.value=p.aus?"-":p.mpn;i.dataset.id=p.id;i.setAttribute("aria-label","Herstellernummer für "+p.refs);m.append(i)}
+  r.append(el("td",p.refs,"t"),w,m,el("td",p.aus?"–":p.bedarf[q],"r"));namen.forEach(n=>{const c=(v.zellen[p.id]||{})[n]||{},d=el("td",c.summe||"–","r"+(c.bester?" b":""));if(c.summe)d.append(el("small",`${c.stueck} × ${c.nr}`));else if(c.grund)d.append(el("small",c.grund));r.append(d)});t.append(r)});
+ $("stl").querySelector("table").replaceChildren(h,t)}
+async function wechsle(a){if(belegt||a==b)return;b=a;await laden()}
 function eingabe(n,t,w,x={}){const l=el("label",t),i=el("input");i.name=n;i.value=de(w);Object.assign(i,x);l.append(i);return l}
 function preis(a){const d=$("dp"),f=d.querySelector("form"),e=a?a.erfasst:{preise:{}};d.querySelector("h2").textContent=a?"Preise eintragen: "+a.name:"Weiteren Anbieter eintragen";f.querySelector(".f").textContent="";
  $("dpl").replaceChildren();if(a&&/^https:\/\//.test(a.url)){const l=el("a","Kalkulator von "+a.name+" öffnen");l.href=a.url;l.target="_blank";l.rel="noopener noreferrer";$("dpl").append(l)}
  const F=$("dpf");F.replaceChildren();if(!a){const l=eingabe("anbieter","Anbieter","",{required:true});l.className="breit";F.append(l)}
  z.mengen.forEach(q=>F.append(eingabe("p"+q,`Gesamtpreis netto für ${q} Stück (EUR)`,e.preise[q],{inputMode:"decimal"})));
  F.append(eingabe("versand","Versand netto (EUR), 0 = frei",e.versand,{inputMode:"decimal",required:true}),eingabe("liefertage","Lieferzeit mit Versand (Tage)",e.liefertage,{inputMode:"numeric"}),
-  eingabe("land","Lieferung aus (z. B. DE)",e.land,{maxLength:2,required:true}),eingabe("fertigungsland","Fertigung in (z. B. DE)",e.fertigungsland,{maxLength:2,required:true}));
+  eingabe("land","Lieferung aus (z. B. DE)",e.land,{maxLength:2,required:true}),eingabe("fertigungsland","Fertigung in (z. B. DE)",e.fertigungsland,{maxLength:2,required:z.art!="bauteile"}));
  const l=el("label",null,"ha breit"),c=el("input");c.type="checkbox";c.name="bindend";c.checked=!!e.bindend;l.append(c,"Verbindliches Angebot, nicht nur Preisauskunft");F.append(l);
  f.onsubmit=async v=>{v.preventDefault();const g=f.elements,p={};z.mengen.forEach(q=>p[q]=g["p"+q].value);
   const j=await tu("Vergleich wird aktualisiert …",()=>ruf("preis",{anbieter:a?a.name:g.anbieter.value,preise:p,versand:g.versand.value,liefertage:g.liefertage.value,land:g.land.value,fertigungsland:g.fertigungsland.value,bindend:g.bindend.checked}),f.querySelector(".f"));if(j){d.close();lage("Preise gespeichert.")}};d.showModal()}
-async function abrufen(){const f=$("ein").elements,d={};["oberflaeche","loetstopplack","tg","mengen","plz","ort"].forEach(k=>d[k]=f[k].value);
+async function abrufen(){const f=$("ein").elements,d={nummern:{}};["oberflaeche","loetstopplack","tg","umfang","mengen","reserve","plz","ort"].forEach(k=>d[k]=f[k].value);if(z.stueckliste)document.querySelectorAll("#stl input").forEach(i=>d.nummern[i.dataset.id]=i.value);
  if(await tu("Preise werden abgerufen, das kann bis zu einer Minute dauern …",()=>ruf("abrufen",d)))lage("Preise abgerufen.")}
 $("ein").onsubmit=e=>{e.preventDefault();abrufen()};$("neu").onclick=()=>preis(null);
 $("ais").onclick=async()=>{if(!confirm("Die Gerber- und Bohrdaten dieser Platine werden an AISLER (aisler.net) übertragen. Bestellt wird nichts. Hochladen?"))return;
  const j=await tu("Design wird zu AISLER hochgeladen …",()=>ruf("aisler",{}));if(j){const l=el("a","AISLER-Projektseite mit Preis öffnen");l.href=j.adresse;l.target="_blank";l.rel="noopener noreferrer";$("lage").replaceChildren(el("span","Hochgeladen. "),l,el("span",". Den Preis danach in der Spalte AISLER eintragen."))}};
 $("ant").onclick=()=>{const d=$("da"),f=d.querySelector("form"),g=f.elements;f.querySelector(".f").textContent="";g.menge.replaceChildren(...z.zeilen.map(r=>{const o=el("option",`${r.menge} Stück (${r.gueltig} gültige Preise)`);o.value=r.menge;return o}));
- if(!g.vorgangsnummer.value){g.vorgangsnummer.value=z.jahr+"-";g.titel.value="Leiterplatte "+z.name}
+ if(!g.vorgangsnummer.value)g.vorgangsnummer.value=z.jahr+"-";g.titel.value=REITER.find(r=>r[0]==b)[1]+" "+z.name;
  const w=()=>{const r=z.zeilen.find(r=>r.menge==g.menge.value);$("wen").hidden=r.gueltig>=z.min_angebote;$("wen").firstChild.textContent=`Nur ${r.gueltig} von ${z.min_angebote} Angeboten: Begründung`};g.menge.onchange=w;w();
  f.onsubmit=async v=>{v.preventDefault();const b={};for(const n of["vorgangsnummer","titel","begruendung","wert","bedarfsstelle","haushaltsstelle","weniger"])b[n]=g[n].value;b.menge=+g.menge.value;if($("wen").hidden)b.weniger="";
-  const j=await tu("Antrag wird erstellt …",()=>ruf("antrag",b),f.querySelector(".f"));if(j){d.close();const p=[el("span","Antrag erstellt: ")];j.dateien.forEach(n=>{const l=el("a",n);l.href="datei/"+n;p.push(l,el("span","  "))});p.push(el("span","Gespeichert in "+j.ordner,"g"));$("lage").replaceChildren(...p)}};d.showModal()};
+  const j=await tu("Antrag wird erstellt …",()=>ruf("antrag",b),f.querySelector(".f"));if(j){d.close();fertig("Antrag erstellt: ",j)}};d.showModal()};
+$("anf").onclick=()=>{const d=$("df"),f=d.querySelector("form"),g=f.elements;f.querySelector(".f").textContent="";g.menge.replaceChildren(...z.mengen.map(q=>opt(q,q+" Stück")));if(!g.vorgangsnummer.value)g.vorgangsnummer.value=z.jahr+"-";
+ f.onsubmit=async v=>{v.preventDefault();const j=await tu("Anfrage wird erstellt …",()=>ruf("anfrage",{menge:+g.menge.value,vorgangsnummer:g.vorgangsnummer.value,frist:g.frist.value}),f.querySelector(".f"));if(j){d.close();fertig("Anfrage erstellt: ",j)}};d.showModal()};
+function fertig(t,j){const p=[el("span",t)];j.dateien.forEach(n=>{const l=el("a",n);l.href=b+"/datei/"+encodeURIComponent(n);p.push(l,el("span","  "))});p.push(el("span","Gespeichert in "+j.ordner,"g"));$("lage").replaceChildren(...p)}
 document.querySelectorAll("[data-zu]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
-(async()=>{try{z=await ruf("daten");fuelle();zeige();if(!z.zeilen.length){if(z.bestaetigt)abrufen();else lage("Angaben prüfen, dann „Preise abrufen“ klicken. Beim nächsten Mal geht es ohne Rückfrage.")}}catch(e){lage(e.message,true)}})();
+async function laden(){lage("");try{z=await ruf("daten");fuelle();zeige();if(!z.zeilen.length){if(z.bestaetigt)abrufen();else lage(z.art=="bauteile"?"Herstellernummern ergänzen, dann „Preise abrufen“ klicken.":"Angaben prüfen, dann „Preise abrufen“ klicken. Beim nächsten Mal geht es ohne Rückfrage.")}}catch(e){lage(e.message,true)}}
+laden();
 </script></body></html>

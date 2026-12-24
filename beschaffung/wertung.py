@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 
-from .modell import EU, Angebot, EingabeFehler, cent, dezimal
+from .modell import EU, Angebot, EingabeFehler, cent, dezimal, nur_eu
 
 EZB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 
@@ -67,7 +67,7 @@ def rechne(a: Angebot, bedarf: dict, konfig: dict, kurse: Kurse, heute: date) ->
     z.kurs = kurse.werte[a.waehrung]
     z.ware, z.versand = cent(a.warenwert / z.kurs), cent((a.versand or Decimal(0)) / z.kurs)
     z.ust_satz = a.mwst_satz if a.mwst_satz is not None else dezimal(ab["ust_satz"])
-    if a.land not in EU:
+    if a.land not in EU and not a.abgaben_inklusive:
         z.zollsatz = dezimal(ab["zollsatz"])
         z.zoll = cent((z.ware + z.versand) * z.zollsatz / 100)
         z.neben = cent(dezimal(ab["einfuhr_nebenkosten_eur"]))
@@ -76,11 +76,11 @@ def rechne(a: Angebot, bedarf: dict, konfig: dict, kurse: Kurse, heute: date) ->
     z.ust = cent(z.netto * z.ust_satz / 100)
     z.brutto = z.netto + z.ust
 
-    if konfig["vergabe"].get("nur_eu"):
+    if nur_eu(konfig, bedarf.get("art")):
         ausserhalb = [f"{n} {w}" for n, w in (("Lieferung aus", a.land), ("Fertigung in", a.fertigungsland)) if w and w not in EU]
         if ausserhalb:
             z.ausschluss.append("nicht aus der EU: " + ", ".join(ausserhalb))
-        elif not a.fertigungsland:
+        elif not a.fertigungsland and bedarf.get("art") != "bauteile":
             z.ausschluss.append("Fertigungsland nicht genannt")
     if a.warenwert == 0:
         z.ausschluss.append("kein Preis")

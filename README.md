@@ -14,7 +14,8 @@ Das Programm **bestellt nichts** und versendet keine E-Mails.
 2. Einmalig in der KiCad-Eingabeaufforderung: `python -m pip install pyyaml openpyxl python-docx`.
 3. Im Platineneditor auf **Senden: Preise vergleichen** klicken. Der Vergleich öffnet sich im Browser.
 
-Die Seite zeigt die Preise **je Stück**: Stückzahlen untereinander, Anbieter nebeneinander, günstigster gültiger Preis grün.
+Die Seite hat drei Reiter: **Leiterplatte**, **Bauteile** und **Bestückung** (PCBA).
+Jeder zeigt die Preise **je Stück**: Stückzahlen untereinander, Anbieter nebeneinander, günstigster gültiger Preis grün.
 
 - Sind Oberfläche und Lackfarbe im Lagenaufbau festgelegt, startet der Abruf sofort. Sonst einmal prüfen und
   **Preise abrufen** klicken; die Bestätigung wird für die nächsten Klicks gemerkt.
@@ -24,6 +25,22 @@ Die Seite zeigt die Preise **je Stück**: Stückzahlen untereinander, Anbieter n
   AISLER gibt den Preis auf diesem Weg nicht maschinell zurück.
 - Ändert sich die Platine, werden früher erfasste Preise automatisch als nicht wertbar markiert.
 - **Beschaffungsantrag erstellen** erzeugt Antrag und Preisvergleich für eine Stückzahl zum Herunterladen.
+
+### Bauteile
+
+- Die Stückliste kommt aus der Platine. Herstellernummern werden aus Feldern wie `MPN` oder `Manufacturer Part Number` gelesen
+  und lassen sich auf der Seite ergänzen (`-` = nicht beschaffen). Gesucht wird nur nach der exakten Nummer.
+- DigiKey, TME und Farnell liefern mit Zugangsdaten Preise und Bestand automatisch. RS hat keine öffentliche Schnittstelle:
+  dafür **Angebotsanfrage erstellen** und den Preis eintragen. Ohne Zugangsdaten gilt das auch für die anderen drei.
+- Mindestmengen, Verpackungseinheiten, Preisstufen und Bestand sind berücksichtigt. Gewertet wird ein Distributor nur,
+  wenn er alle Positionen liefern kann. Darunter steht, welcher Distributor je Position am günstigsten ist.
+- Versandkosten je Distributor in `konfig.yaml` prüfen. Bei TME und bei Farnell unter 75 € fehlen sie und müssen eingetragen werden.
+
+### Bestückung
+
+- Umfang wählen: komplett mit Leiterplatten und Bauteilen, oder nur Bestückung mit beigestelltem Material.
+- **Angebotsanfrage erstellen** packt Anfragetext, Gerberdaten, Stückliste und Bestückungskoordinaten in eine ZIP-Datei.
+  Sie versenden sie selbst und tragen die Preise danach ein.
 
 Die Seite läuft nur auf dem eigenen Rechner (127.0.0.1) und nur, solange KiCad geöffnet ist.
 Der Link lässt sich deshalb nicht an andere weitergeben; dafür die Excel- und Word-Dateien nutzen.
@@ -63,6 +80,13 @@ Die Begründung steht dann im Dokument. Für andere Waren `art: allgemein` setze
 | PCBWay (CN) | `PCBWAY_API_KEY`, Partnerfreischaltung | fertig, nur gegen nachgestellte Antworten getestet |
 | JLCPCB (CN) | `JLCPCB_APP_ID`, `JLCPCB_ACCESS_KEY`, `JLCPCB_SECRET_KEY` | Signatur geprüft; Codes und Preisfelder aus dem Portal eintragen |
 
+| DigiKey (US) | `DIGIKEY_CLIENT_ID`, `DIGIKEY_CLIENT_SECRET` | nur gegen nachgestellte Antworten getestet |
+| TME (PL) | `TME_TOKEN`, `TME_SECRET` (API v2) | nur gegen nachgestellte Antworten getestet |
+| Farnell | `FARNELL_API_KEY` | nur gegen nachgestellte Antworten getestet |
+| RS | keine öffentliche Schnittstelle gefunden | Angebotsanfrage |
+| PCBWay Bestückung (CN) | `PCBWAY_API_KEY` | nur Bestückungskosten bei beigestelltem Material; nur gegen nachgestellte Antworten getestet |
+
+Für Bauteile gilt `nur_eu` nicht; mit `nur_eu_bauteile: true` werden nur Lieferungen aus der EU gewertet.
 Mit `nur_eu: true` werden Angebote ohne EU-Fertigung ausgeschlossen. Für PCBWay und JLCPCB auf `false` setzen.
 
 MCP-Dienst einrichten: Werkzeuge mit `python3 -m beschaffung mcp-werkzeuge <Adresse>` anzeigen,

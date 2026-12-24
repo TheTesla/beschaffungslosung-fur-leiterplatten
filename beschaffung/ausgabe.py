@@ -13,16 +13,19 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from .modell import LAENDER, dezimal, euro
+from .modell import LAENDER, dezimal, euro, nur_eu
 from .wertung import Einordnung, Kurse, Zeile
 
 DEMO = "DEMO: erfundene Anbieter und Preise, nicht für echte Beschaffungen verwenden"
 NAMEN = {"lagen": "Lagen", "laenge_mm": "Länge (mm)", "breite_mm": "Breite (mm)", "dicke_mm": "Dicke (mm)",
          "oberflaeche": "Oberfläche", "kupfer_oz": "Kupfer (oz)", "loetstopplack": "Lötstopplack",
          "bestueckungsdruck": "Bestückungsdruck", "min_bahn_abstand_mil": "Min. Leiterbahn/Abstand (mil)",
-         "min_bohrung_mm": "Min. Bohrung (mm)", "tg": "Tg-Klasse", "kupfer_innen_oz": "Kupfer innen (oz)"}
+         "min_bohrung_mm": "Min. Bohrung (mm)", "tg": "Tg-Klasse", "kupfer_innen_oz": "Kupfer innen (oz)",
+         "positionen": "Verschiedene Bauteile", "bauteile_je_platine": "Bauteile je Platine", "reserve_prozent": "Reserve (%)",
+         "stueckliste": "Kennung der Stückliste", "umfang": "Leistungsumfang", "verschiedene_bauteile": "Verschiedene Bauteile",
+         "smd_bauteile": "SMD-Bauteile je Platine", "tht_bauteile": "Bedrahtete Bauteile je Platine", "seiten": "Bestückte Seiten"}
 WERTE = {"hasl_bleifrei": "HASL bleifrei", "hasl_bleihaltig": "HASL bleihaltig", "enig": "ENIG (chemisch Gold)", "osp": "OSP",
-         "gruen": "grün", "weiss": "weiß"}
+         "gruen": "grün", "weiss": "weiß", "komplett": "Leiterplatten, Bauteile und Bestückung", "beistellung": "nur Bestückung, Material wird beigestellt"}
 
 
 def _de(v) -> str:
@@ -30,7 +33,7 @@ def _de(v) -> str:
 
 
 def spezifikation(bedarf: dict) -> list[tuple[str, str]]:
-    return [(NAMEN.get(k, k.replace("_", " ").capitalize()), _de(v)) for k, v in bedarf["spezifikation"].items()]
+    return [(NAMEN.get(k, k.replace("_", " ").capitalize()), _de(v)) for k, v in bedarf["spezifikation"].items() if k != "nur_unterseite"]
 
 
 def _sicher(t) -> str:
@@ -225,10 +228,18 @@ def word(pfad: Path, bedarf: dict, konfig: dict, kurse: Kurse, zeilen: list[Zeil
     doc.add_paragraph(str(bedarf["begruendung"]).strip())
     doc.add_heading("2. Leistungsbeschreibung", 1)
     l = bedarf["lieferung"]
-    spez = [("Menge", f"{bedarf['menge']} Stück"), *spezifikation(bedarf), ("Lieferort", f"{l['plz']} {l['ort']}, {LAENDER.get(l['land_iso'], l['land_name'])}")]
+    spez = [("Menge", f"Bauteile für {bedarf['menge']} Platinen" if bedarf.get("art") == "bauteile" else f"{bedarf['menge']} Stück"), *spezifikation(bedarf), ("Lieferort", f"{l['plz']} {l['ort']}, {LAENDER.get(l['land_iso'], l['land_name'])}")]
     if bedarf.get("max_liefertage"):
         spez.append(("Lieferzeit", f"höchstens {bedarf['max_liefertage']} Kalendertage"))
     _tabelle(doc, spez, (6, 11))
+
+    if bedarf.get("art") == "bauteile":
+        from .bauteile import benoetigt
+        nr = {p["id"]: p.get("nr", "–") for p in a.positionen}
+        doc.add_paragraph("Stückliste:").paragraph_format.keep_with_next = True
+        _tabelle(doc, [("Referenzen", "Wert", "Herstellernummer", "Bedarf", f"Artikelnr. {a.anbieter}"),
+                       *[(", ".join(p["refs"]), p["wert"], p["mpn"] or "–", benoetigt(p, bedarf), nr.get(p["id"], "–")) for p in bedarf["stueckliste"]]],
+                 (4.5, 2.7, 4.3, 1.5, 4.0), kopf=True, rechts=(3,), groesse=8.5)
 
     doc.add_heading("3. Auftragswert und Verfahren", 1)
     v = konfig["vergabe"]
@@ -260,8 +271,8 @@ def word(pfad: Path, bedarf: dict, konfig: dict, kurse: Kurse, zeilen: list[Zeil
     doc.add_heading("5. Auswahlentscheidung", 1)
     g = konfig["wertung"]
     krit = "alleiniges Kriterium ist der Bruttogesamtpreis" if not dezimal(g.get("lieferzeit", 0)) else f"Preis {g['preis']} %, Lieferzeit {g['lieferzeit']} %"
-    if v.get("nur_eu"):
-        doc.add_paragraph("Berücksichtigt werden nur Angebote mit Fertigung und Lieferung in der EU. Begründung: "
+    if nur_eu(konfig, bedarf.get("art")):
+        doc.add_paragraph("Berücksichtigt werden nur Angebote mit " + ("" if bedarf.get("art") == "bauteile" else "Fertigung und ") + "Lieferung in der EU. Begründung: "
                           + str(v.get("nur_eu_begruendung") or "________________"))
     text = f"Vorgeschlagen wird {a.anbieter} mit {euro(sieger.brutto)} brutto. Wertung: {krit}."
     if len(gueltig) > 1:
@@ -276,6 +287,8 @@ def word(pfad: Path, bedarf: dict, konfig: dict, kurse: Kurse, zeilen: list[Zeil
     doc.add_paragraph(text)
     if not a.bindend:
         doc.add_paragraph("Der Preis beruht auf einer unverbindlichen Preisauskunft. Vor der Bestellung ist ein verbindliches Angebot einzuholen.")
+    if a.abgaben_inklusive:
+        doc.add_paragraph("Geliefert wird aus einem Land außerhalb der EU. Zoll und Einfuhrabwicklung trägt laut Konfiguration der Anbieter (DDP); vor der Bestellung bestätigen lassen.")
     if sieger.neben or sieger.zollsatz:
         doc.add_paragraph("Der Anbieter liefert von außerhalb der EU. Zoll, Einfuhrumsatzsteuer, Datenabfluss mit den Fertigungsdaten und mögliche Exportkontrolle sind vor der Bestellung zu prüfen.")
 

@@ -12,8 +12,9 @@ from pathlib import Path
 from typing import Any
 
 from . import anbieter as A
+from . import bauteile as B
 from .ausgabe import DEMO, excel, spezifikation, word
-from .modell import LAENDER, EingabeFehler, euro, lade_yaml, pruefe_bedarf, pruefe_konfig
+from .modell import LAENDER, EingabeFehler, euro, lade_yaml, pruefe_bedarf, pruefe_konfig, quellen
 from .staffel import berechne, excel_matrix, text_matrix
 from .wertung import lade_kurse, ordne_ein, werte
 
@@ -22,9 +23,8 @@ def sammle(bedarf: dict, konfig: dict, ordner: Path, ziel: Path, matrix: bool = 
     """Fragt alle aktiven Anbieter ab. Ein Ausfall stoppt die übrigen nicht."""
     angebote, fehler = [], {}
     roh = ziel / "rohdaten"
-    for schluessel, ein in (konfig.get("anbieter") or {}).items():
-        if not (ein or {}).get("aktiv"):
-            continue
+    art = bedarf.get("art")
+    for schluessel, ein in quellen(konfig, art)[0].items():
         name = ein.get("name", schluessel)
         summe: dict[str, str] = {}
 
@@ -37,9 +37,12 @@ def sammle(bedarf: dict, konfig: dict, ordner: Path, ziel: Path, matrix: bool = 
             return f"rohdaten/{p.name}"
 
         try:
-            if bedarf.get("art") != "leiterplatte":
+            if art not in ("leiterplatte", "bauteile", "bestueckung"):
                 raise A.AnbieterFehler("Schnittstelle nur für Leiterplatten")
-            funktion = A.mcp if ein.get("typ") == "mcp" else A.API.get(schluessel)
+            if art == "bauteile":
+                funktion = lambda b, e, sp, k=schluessel: B.angebot(k, b, e, sp)
+            else:
+                funktion = A.mcp if ein.get("typ") == "mcp" else (A.API if art == "leiterplatte" else {"pcbway": B.pcbway_bestueckung}).get(schluessel)
             if funktion is None:
                 raise A.AnbieterFehler("unbekannter Anbieter; für MCP-Dienste typ: mcp setzen")
             a = funktion(bedarf, ein, speichern)
@@ -127,26 +130,38 @@ beleg:                      # PDF oder Bildschirmfoto im selben Ordner
 """
 
 
+def anfragetext(bedarf: dict, konfig: dict, frist: str) -> str:
+    l, art = bedarf["lieferung"], bedarf.get("art")
+    was = {"bauteile": [f"Bauteile für {bedarf['menge']} Platinen nach beiliegender Stückliste (Stueckliste.xlsx).",
+                        "Bitte tragen Sie die Einzelpreise in die Stückliste ein. Angefragt sind die genannten Herstellernummern;",
+                        "gleichwertige Alternativen kennzeichnen Sie bitte als solche."],
+           "bestueckung": [f"Menge: {bedarf['menge']} Stück", "Fertigungsdaten, Stückliste und Bestückungskoordinaten liegen bei."]}.get(
+               art, [f"Menge: {bedarf['menge']} Stück"])
+    spez = [] if art == "bauteile" else [f"{n}: {w}" for n, w in spezifikation(bedarf)]
+    return "\n".join([
+        f"Betreff: Angebotsanfrage {bedarf['vorgangsnummer']}: {bedarf['titel']}", "", "Sehr geehrte Damen und Herren,", "",
+        f"wir bitten um Ihr verbindliches Angebot bis {frist}.", "", *was, *spez,
+        f"Lieferort: {l['plz']} {l['ort']}, {LAENDER.get(l['land_iso'], l['land_name'])}",
+        *([f"Lieferzeit: höchstens {bedarf['max_liefertage']} Kalendertage"] if bedarf.get("max_liefertage") else []), "",
+        "Bitte geben Sie an:", "- Gesamtpreis netto und Umsatzsteuersatz", "- Versandkosten", "- Lieferzeit einschließlich Versand",
+        "- Bindefrist des Angebots", "- Abweichungen von den genannten Anforderungen",
+        "- Land, aus dem geliefert wird" + ("" if art == "bauteile" else ", und Fertigungsland"), "",
+        "Mit freundlichen Grüßen", str(bedarf.get("ansprechperson") or "[Name]"), str(konfig["dienststelle"].get("name", ""))]) + "\n"
+
+
 def anfragen(args) -> int:
     """Schreibt gleichlautende Anfragetexte für Anbieter ohne Schnittstelle. Versendet nichts."""
     bedarf, konfig = pruefe_bedarf(lade_yaml(args.bedarf)), pruefe_konfig(lade_yaml(args.konfig))
     ziel = Path(args.ausgabe) / str(bedarf["vorgangsnummer"])
     ziel.mkdir(parents=True, exist_ok=True)
-    l = bedarf["lieferung"]
-    text = "\n".join([
-        f"Betreff: Angebotsanfrage {bedarf['vorgangsnummer']}: {bedarf['titel']}", "", "Sehr geehrte Damen und Herren,", "",
-        f"wir bitten um Ihr verbindliches Angebot bis {args.frist}.", "", f"Menge: {bedarf['menge']} Stück",
-        *[f"{n}: {w}" for n, w in spezifikation(bedarf)], f"Lieferort: {l['plz']} {l['ort']}, {LAENDER.get(l['land_iso'], l['land_name'])}",
-        *([f"Lieferzeit: höchstens {bedarf['max_liefertage']} Kalendertage"] if bedarf.get("max_liefertage") else []), "",
-        "Bitte geben Sie an:", "- Gesamtpreis netto und Umsatzsteuersatz", "- Versandkosten", "- Lieferzeit einschließlich Versand",
-        "- Bindefrist des Angebots", "- Abweichungen von den genannten Anforderungen", "- Fertigungsland und Land, aus dem geliefert wird", "",
-        "Mit freundlichen Grüßen", str(bedarf.get("ansprechperson") or "[Name]"), str(konfig["dienststelle"].get("name", ""))])
     p = ziel / "Angebotsanfrage.txt"
-    p.write_text(text + "\n", encoding="utf-8")
+    p.write_text(anfragetext(bedarf, konfig, args.frist), encoding="utf-8")
+    if bedarf.get("stueckliste"):
+        B.excel_stueckliste(ziel / "Stueckliste.xlsx", bedarf)
     print(f"Anfragetext (bitte unverändert an alle Anbieter senden): {p}")
     ordner = Path(args.angebote or args.bedarf.parent / "angebote")
     ordner.mkdir(parents=True, exist_ok=True)
-    for a in konfig.get("manuelle_anbieter") or []:
+    for a in quellen(konfig, bedarf.get("art"))[1]:
         bogen = ordner / (re.sub(r"[^a-z0-9]+", "-", a["name"].lower()).strip("-") + ".yaml")
         if bogen.exists():
             print(f"  vorhanden, nicht überschrieben: {bogen}")

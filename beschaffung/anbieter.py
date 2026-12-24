@@ -31,10 +31,10 @@ def jetzt() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def http_post(url: str, body: bytes, kopf: dict, timeout: float = 45) -> tuple[str, dict]:
+def http_post(url: str, body: bytes | None, kopf: dict, timeout: float = 45) -> tuple[str, dict]:
     if not url.startswith("https://"):
         raise AnbieterFehler("Nur HTTPS-Adressen sind zulässig")
-    req = urllib.request.Request(url, data=body, method="POST", headers={
+    req = urllib.request.Request(url, data=body, method="GET" if body is None else "POST", headers={
         "Content-Type": "application/json", "Accept": "application/json", "User-Agent": "beschaffung/1.0", **kopf})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -123,7 +123,10 @@ def pcbway(bedarf: dict, ein: dict, speichern: Speichern, post=http_post) -> Ang
     a = pcbway_anfrage(bedarf, ein)
     speichern("anfrage", a)
     text, _ = post("https://api-partner.pcbway.com/api/Pcb/PcbQuotation", json.dumps(a).encode(), {"api-key": schluessel})
-    beleg = speichern("antwort", text)
+    return pcbway_antwort(text, speichern("antwort", text), bedarf, ein, a["Qty"])
+
+
+def pcbway_antwort(text: str, beleg: str, bedarf: dict, ein: dict, menge: int) -> Angebot:
     r = _json(text)
     if str(r.get("Status", "")).lower() != "ok":
         raise AnbieterFehler(f"{r.get('ErrorText') or 'Anfrage abgelehnt'}")
@@ -137,13 +140,13 @@ def pcbway(bedarf: dict, ein: dict, speichern: Speichern, post=http_post) -> Ang
     # günstigste Variante, die die Frist hält; hält keine die Frist, die schnellste
     preis, bau = min(passend) if passend else (min(optionen) if not frist else min(optionen, key=lambda o: o[1]))
     hinweise = ["Online-Preisauskunft, kein bindendes Angebot"]
-    if a["Qty"] != bedarf["menge"]:
-        hinweise.append(f"Staffelmenge {a['Qty']} statt {bedarf['menge']} Stück")
+    if menge != bedarf["menge"]:
+        hinweise.append(f"Staffelmenge {menge} statt {bedarf['menge']} Stück")
     if versand.get("IsRas"):
         hinweise.append("Zuschlag für abgelegene Zustellgebiete möglich")
     return Angebot("PCBWay", ein.get("land", "CN"), ein.get("waehrung", "USD"), preis,
                    dezimal(versand["ShipCost"]) if versand.get("ShipCost") is not None else None,
-                   a["Qty"], None if vtage is None else bau + vtage, "api:pcbway", jetzt(), hinweise=hinweise, beleg=beleg,
+                   menge, None if vtage is None else bau + vtage, "api:pcbway", jetzt(), hinweise=hinweise, beleg=beleg,
                    fertigungsland=ein.get("fertigungsland", "CN"))
 
 

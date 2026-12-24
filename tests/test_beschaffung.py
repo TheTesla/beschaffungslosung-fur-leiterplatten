@@ -283,18 +283,18 @@ PREIS = {"preise": {"10": "142,00", "50": "1.410,00"}, "versand": "0", "lieferta
 
 def test_seite_ablauf(seite):
     assert b"Preisvergleich" in seite("")[1]
-    assert seite("abrufen", EIN)[0] == 200
+    assert seite("leiterplatte/abrufen", EIN)[0] == 200
     for n in ("AISLER", "Eurocircuits", "Neuer Fertiger"):
-        code, r = seite("preis", {**PREIS, "anbieter": n})
+        code, r = seite("leiterplatte/preis", {**PREIS, "anbieter": n})
         assert code == 200, r
     z = json.loads(r)["zustand"]
     assert [s["name"] for s in z["spalten"]][:3] == ["AISLER", "Eurocircuits", "Neuer Fertiger"]
     assert z["zeilen"][1]["zellen"][0]["preis"] == "33,56 €" and z["zeilen"][1]["gueltig"] == 3
     antrag = {"menge": 50, "vorgangsnummer": "2026-1", "titel": "T", "begruendung": "B", "wert": "1.500,00"}
-    assert seite("antrag", {**antrag, "vorgangsnummer": "../x"})[0] == 400
-    assert seite("antrag", antrag)[0] == 200
+    assert seite("leiterplatte/antrag", {**antrag, "vorgangsnummer": "../x"})[0] == 400
+    assert seite("leiterplatte/antrag", antrag)[0] == 200
     for d in ("Beschaffungsantrag.docx", "Preisvergleich.xlsx", "Preistabelle.xlsx"):
-        assert seite("datei/" + d)[1][:2] == b"PK"
+        assert seite("leiterplatte/datei/" + d)[1][:2] == b"PK"
     # gleiche Platine: Preise gelten weiter; geänderte Platine: nicht mehr
     for lagen, gueltig in ((4, 3), (6, 0)):
         v = seite.neu(lagen=lagen)
@@ -303,12 +303,12 @@ def test_seite_ablauf(seite):
 
 
 def test_seite_weniger_als_drei(seite):
-    seite("abrufen", EIN)
-    seite("preis", {**PREIS, "anbieter": "AISLER"})
+    seite("leiterplatte/abrufen", EIN)
+    seite("leiterplatte/preis", {**PREIS, "anbieter": "AISLER"})
     a = {"menge": 50, "vorgangsnummer": "2026-1", "titel": "T", "begruendung": "B", "wert": "1500"}
-    code, r = seite("antrag", a)
+    code, r = seite("leiterplatte/antrag", a)
     assert code == 400 and "nur 1 von mindestens 3" in json.loads(r)["fehler"]
-    assert seite("antrag", {**a, "weniger": "Eilbedarf"})[0] == 200
+    assert seite("leiterplatte/antrag", {**a, "weniger": "Eilbedarf"})[0] == 200
 
 
 def test_seite_bestaetigung_wird_gemerkt(seite):
@@ -323,11 +323,11 @@ def test_seite_bestaetigung_wird_gemerkt(seite):
 
 
 def test_seite_schutz(seite):
-    assert seite("daten", Host="boese.example")[0] == 404
-    assert seite("abrufen", EIN, Origin="https://boese.example")[0] == 404
-    assert seite("daten", basis=seite.adresse.rsplit("/", 2)[0] + "/falsch/")[0] == 404
-    assert seite("datei/..%2f..%2fkonfig.yaml")[0] == 404
-    assert seite("sperre", {})[0] == 404
+    assert seite("leiterplatte/daten", Host="boese.example")[0] == 404
+    assert seite("leiterplatte/abrufen", EIN, Origin="https://boese.example")[0] == 404
+    assert seite("leiterplatte/daten", basis=seite.adresse.rsplit("/", 2)[0] + "/falsch/")[0] == 404
+    assert seite("leiterplatte/datei/..%2f..%2fkonfig.yaml")[0] == 404
+    assert seite("leiterplatte/sperre", {})[0] == 404
 
 
 @pytest.mark.parametrize("t,w", [("1.234,50", 1234.5), ("80", 80), ("12.5", 12.5), ("", None), ("1.234", EingabeFehler), ("-1", EingabeFehler), ("nan", EingabeFehler)])
@@ -338,3 +338,199 @@ def test_deutsche_zahl(t, w):
             zahl(t, "x")
     else:
         assert zahl(t, "x") == w
+
+
+# --- Bauteile und Bestückung ------------------------------------------------------------------------
+def teil(ref, wert="100n", gehaeuse="C_0402", mpn="", **k):
+    return {"ref": ref, "wert": wert, "gehaeuse": gehaeuse, "mpn": mpn, "hersteller": "", "nr": {}, "tht": False, "unten": False, **k}
+
+
+TEILE = [teil("C10", mpn="GRM1"), teil("C2", mpn="grm1"), teil("R1", "10k", "R_0402"), teil("TP1", "TP", "Punkt")]
+
+
+def test_stueckliste():
+    from beschaffung import bauteile as B
+    l = B.gruppiere(TEILE, {"R|x": "falsch", "TP|Punkt": "-"})
+    assert [(p["refs"], p["mpn"], p["fest"], p["aus"]) for p in l] == [(["C2", "C10"], "GRM1", True, False), (["R1"], "", False, False), (["TP1"], "", False, True)]
+    assert B.gruppiere(TEILE, {"10k|R_0402": "RC1"})[1]["mpn"] == "RC1"
+
+
+def test_kaufmenge():
+    from beschaffung.bauteile import Treffer, kauf
+    s = [(1, D("0.10")), (100, D("0.02"))]
+    t = lambda **k: Treffer("x", "m", "h", s, "EUR", k.pop("bestand", 1000), **k)
+    assert kauf(t(), 50) == (100, D("0.02"), D("2.00"))       # 100 Stück sind billiger als 50
+    assert kauf(t(bestand=60), 50) == (50, D("0.10"), D("5.00"))
+    assert kauf(t(bestand=40), 50) is None
+    assert kauf(t(mindest=10, vielfaches=30, bestand=100), 5)[0] == 30
+    assert kauf(Treffer("x", "m", "h", [(4000, D("0.01"))], "EUR", None), 5) == (4000, D("0.01"), D("40.00"))
+
+
+def dk(mpn, *stufen, bestand=1000, verpackung="Cut Tape"):
+    return {"ManufacturerProductNumber": mpn, "Manufacturer": {"Name": "M"}, "QuantityAvailable": bestand, "ProductVariations": [
+        {"DigiKeyProductNumber": mpn + "-ND", "PackageType": {"Name": verpackung}, "QuantityAvailableforPackageType": bestand, "MinimumOrderQuantity": 1,
+         "StandardPricing": [{"BreakQuantity": a, "UnitPrice": p} for a, p in stufen]}]}
+
+
+def distributoren(url, body=None, kopf=None, timeout=0):
+    """Nachgestellte Antworten im belegten Format der drei Schnittstellen."""
+    from urllib.parse import parse_qs, urlsplit
+    q = parse_qs(urlsplit(url).query)
+    if url.endswith("/token"):
+        r = {"access_token": "T"}
+    elif "digikey" in url:
+        w = json.loads(body)["Keywords"]
+        assert kopf["Authorization"] == "Bearer T" and kopf["X-DIGIKEY-Locale-Currency"] == "EUR"
+        r = {"Products": [dk("GRM1", (1, 0.1), (100, 0.02)), dk("GRM1-ÄHNLICH", (1, 0.001)), dk("GRM1", (1, 0.0001), verpackung="Digi-Reel®"),
+                          dk("RC1", (1, 0.05))]} if w in ("GRM1", "RC1") else {"Products": []}
+    elif "/products/data" in url:
+        r = {"data": {"elements": [{"symbol": s, "stock_quantity": 5000, "prices": {"currency": "EUR", "type": "NET", "elements": [{"amount": 10, "price": 0.03}]}}
+                                   for s in q["symbols[]"]]}}
+    elif "tme.eu" in url:
+        r = {"data": {"elements": [{"symbol": "T-" + m, "manufacturer_symbols": [m], "manufacturer": {"name": "M"}, "minimal_amount": 10, "multiples": 10,
+                                    "product_status": []} for m in q["mpns[]"] if m == "GRM1"]}}
+    else:
+        assert "term=manuPartNum" in url and body is None
+        m = q["term"][0].split(":")[1]
+        r = {"manufacturerPartNumberSearchReturn": {"products": [{"sku": "F" + m, "translatedManufacturerPartNumber": m, "packSize": 1, "vendorName": "M",
+             "translatedMinimumOrderQuality": 5, "stock": {"level": 30 if m == "RC1" else 9000}, "prices": [{"from": 5, "to": 999, "cost": 0.04}]}]}}
+    return json.dumps(r), {}
+
+
+@pytest.fixture
+def dist(monkeypatch):
+    from beschaffung import bauteile as B
+    B._speicher.clear(), B._fehler.clear()
+    for n in ("DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET", "TME_TOKEN", "TME_SECRET", "FARNELL_API_KEY"):
+        monkeypatch.setenv(n, "GEHEIM-" + n)
+    return B
+
+
+def bauteilbedarf(B, menge, **nr):
+    liste = B.gruppiere(TEILE[:3], nr or {"10k|R_0402": "RC1"})
+    return pruefe_bedarf({"art": "bauteile", "vorgangsnummer": "1", "titel": "T", "begruendung": "B", "geschaetzter_auftragswert_netto": 1, "menge": menge,
+                          "spezifikation": {"reserve_prozent": 0}, "stueckliste": liste, "lieferung": {"ort": "O", "plz": "1", "land_iso": "DE", "land_name": "Germany"}})
+
+
+def test_distributoren(dist):
+    hole = lambda k, menge, ein: dist.angebot(k, bauteilbedarf(dist, menge), ein, lambda *a: "", distributoren, lambda s: None)
+    a = hole("digikey", 25, {"land": "US", "abgaben_inklusive": True, "versand": {0: 18, 50: 0}})
+    # 50 × GRM1: 100 Stück zu 0,02 sind billiger; ähnliche Nummer und Digi-Reel werden ignoriert; 25 × RC1 zu 0,05
+    assert (a.warenwert, a.versand, a.abweichungen) == (D("3.25"), D(18), [])
+    a = hole("tme", 25, {"land": "PL"})
+    assert a.warenwert == D("1.50") and a.versand is None and a.abweichungen == ["nicht im Sortiment: R1"]
+    assert hole("farnell", 25, {}).warenwert == D("3.00") and not hole("farnell", 25, {}).abweichungen
+    assert hole("farnell", 40, {}).abweichungen == ["Bestand reicht nicht: R1"]
+
+
+def test_distributor_abfrage_nur_einmal_und_ohne_schluessel_in_meldungen(dist):
+    anz = []
+    def post(*a):
+        anz.append(1)
+        return distributoren(*a)
+    for q in (5, 10, 25):
+        dist.angebot("farnell", bauteilbedarf(dist, q), {}, lambda *a: "", post, lambda s: None)
+    assert len(anz) == 2
+    dist._speicher.clear()
+    def kaputt(url, *a):
+        raise A.AnbieterFehler("HTTP 403: " + url)
+    with pytest.raises(A.AnbieterFehler) as e:
+        dist.angebot("farnell", bauteilbedarf(dist, 5), {}, lambda *a: "", kaputt, lambda s: None)
+    assert "GEHEIM" not in str(e.value)
+
+
+def test_ddp_ohne_einfuhrkosten(bedarf, konfig):
+    z, = rechne(bedarf, konfig, ang(land="US", abgaben_inklusive=True))
+    assert z.neben == 0 and z.brutto == D("130.90")
+
+
+def test_ohne_zugang_wird_spalte_zum_eintragen(monkeypatch):
+    from beschaffung.modell import quellen
+    k = lade_yaml(W / "konfig.yaml")
+    monkeypatch.delenv("TME_TOKEN", raising=False)
+    monkeypatch.setenv("FARNELL_API_KEY", "x")
+    auto, hand = quellen(k, "bauteile")
+    assert list(auto) == ["farnell"] and [a["name"] for a in hand] == ["DigiKey", "TME", "RS"]
+
+
+@pytest.fixture
+def reiter(seite, tmp_path, dist, monkeypatch):
+    from beschaffung import seite as S
+    monkeypatch.setattr(dist.angebot, "__defaults__", (distributoren, lambda s: None))
+    v = seite.neu()
+    v.gerber = tmp_path / "g.zip"
+    v.gerber.write_bytes(b"PK")
+    # die Testkonfiguration schaltet alles ab; Distributoren hier wieder einschalten
+    k = lade_yaml(v.konfig_pfad)
+    for n, d in k["distributoren"].items():
+        d["aktiv"] = True
+    k["distributoren"]["tme"]["versand"] = {0: 7}
+    import yaml
+    v.konfig_pfad.write_text(yaml.safe_dump(k))
+    b = S.Bauteile("Test", tmp_path / "v/bauteile", TEILE, v.konfig_pfad, v)
+    orte = [{**t, "x": 1.5, "y": -2.0, "winkel": 90.0, "unten": t["ref"] == "R1"} for t in TEILE]
+    basis = S.starte(v, b, S.Bestueckung(v, b, orte, tmp_path / "v/bestueckung"))
+    ruf = lambda was, d=None: (lambda c, r: (c, json.loads(r) if r[:1] == b"{" else r))(*seite(was, d, basis))
+    ruf.b = b
+    return ruf
+
+
+BT = {"mengen": "5, 25", "reserve": "0", "plz": "12345", "ort": "O", "nummern": {"10k|R_0402": "RC1", "TP|Punkt": "-", "fremd": "x"}}
+
+
+def test_reiter_bauteile(reiter):
+    z = reiter("bauteile/daten")[1]
+    assert not z["bestaetigt"] and len(z["stueckliste"]) == 3
+    gemeinsam = set(reiter("leiterplatte/daten")[1])
+    assert gemeinsam <= set(z) and gemeinsam <= set(reiter("bestueckung/daten")[1])
+    code, r = reiter("bauteile/abrufen", BT)
+    assert code == 200, r
+    z = r["zustand"]
+    v = z["vergleich"]["25"]
+    assert "RS" in [s["name"] for s in z["spalten"]]
+    assert reiter("bestueckung/daten")[1]["plz"] == "12345"
+    assert v["zellen"]["grm1"]["TME"] == {"summe": "1,50 €", "nr": "T-GRM1", "stueck": 50, "bestand": 5000, "bester": True}
+    assert v["aufteilung"] == "2,50 € netto ohne Versand bei Farnell, TME"
+    assert "nicht im Sortiment: R1" in z["zeilen"][1]["zellen"][[s["name"] for s in z["spalten"]].index("TME")]["grund"]
+    assert reiter("bauteile/preis", {"anbieter": "RS", "preise": {"25": "9,90"}, "versand": "8,95", "land": "DE"})[0] == 200
+    code, r = reiter("bauteile/antrag", {"menge": 25, "vorgangsnummer": "2026-2", "titel": "Teile", "begruendung": "B", "wert": "50", "weniger": "Eilt"})
+    assert code == 200, r
+    code, r = reiter("bauteile/anfrage", {"menge": 25, "vorgangsnummer": "2026-2", "frist": "2027-01-15"})
+    assert code == 200, r
+    import io, zipfile
+    z = zipfile.ZipFile(io.BytesIO(reiter("bauteile/datei/" + r["dateien"][0])[1]))
+    assert z.namelist() == ["Angebotsanfrage.txt", "Stueckliste.xlsx"] and "25 Platinen" in z.read("Angebotsanfrage.txt").decode("utf-8-sig")
+    # andere Stückliste: Tabelle verfällt, erfasster Preis gilt nicht mehr
+    r = reiter("bauteile/abrufen", {**BT, "nummern": {"10k|R_0402": "GRM1"}})[1]["zustand"]
+    assert "andere Ausführung" in r["zeilen"][1]["zellen"][[s["name"] for s in r["spalten"]].index("RS")]["grund"]
+
+
+def test_reiter_bestueckung(reiter):
+    from urllib.parse import quote
+    reiter("bauteile/abrufen", BT)
+    code, r = reiter("bestueckung/abrufen", {"umfang": "komplett", "mengen": "25", "plz": "1", "ort": "O"})
+    assert code == 200, r
+    assert "3 SMD- und 0 bedrahtete" in r["zustand"]["beschreibung"] and "beidseitig" in r["zustand"]["beschreibung"]
+    p = {"anbieter": "Eurocircuits", "preise": {"25": "1000"}, "versand": "0", "land": "BE", "fertigungsland": "HU"}
+    r = reiter("bestueckung/preis", p)[1]["zustand"]
+    assert r["zeilen"][0]["zellen"][0]["preis"] == "47,60 €"
+    r = reiter("bestueckung/abrufen", {"umfang": "beistellung", "mengen": "25", "plz": "1", "ort": "O"})[1]["zustand"]
+    assert "umfang" in r["zeilen"][0]["zellen"][0]["grund"]
+    code, r = reiter("bestueckung/anfrage", {"menge": 25, "vorgangsnummer": "7", "frist": "2027-01-15"})
+    assert code == 200, r
+    import io, zipfile
+    z = zipfile.ZipFile(io.BytesIO(reiter("bestueckung/datei/" + quote(r["dateien"][0]))[1]))
+    csv = z.read("Bestueckungskoordinaten.csv").decode("utf-8-sig")
+    assert "gerber.zip" in z.namelist() and "R1,10k,R_0402,1.5,-2.0,90.0,bottom" in csv and "TP1" not in csv
+
+
+def test_pcbway_bestueckung(monkeypatch, bedarf):
+    from beschaffung.bauteile import pcbway_bestueckung
+    monkeypatch.setenv("PCBWAY_API_KEY", "x")
+    b = {**bedarf, "art": "bestueckung", "spezifikation": {"umfang": "beistellung", "verschiedene_bauteile": 3, "smd_bauteile": 9, "tht_bauteile": 1, "seiten": 2}}
+    r = {"Status": "ok", "priceList": [{"Price": 88, "BuildDays": 7}], "Shipping": {"ShipCost": 20, "ShipDays": "3-5"}}
+    a = pcbway_bestueckung(b, {}, lambda *x: "", lambda *x: (json.dumps(r), {}))
+    assert (a.warenwert, a.liefertage, a.menge) == (D(88), 12, bedarf["menge"])
+    b["spezifikation"]["umfang"] = "komplett"
+    with pytest.raises(A.AnbieterFehler):
+        pcbway_bestueckung(b, {}, lambda *x: "", None)

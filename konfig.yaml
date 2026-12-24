@@ -11,6 +11,7 @@ vergabe:
   eu_schwelle_netto: 140000       # 2026/2027: oberste und obere Bundesbehörden 140000, übrige Auftraggeber 216000
   min_angebote: 3
   nur_eu: true                    # nur Fertigung und Lieferung in der EU zulassen
+  nur_eu_bauteile: false          # true: nur Distributoren zulassen, die aus der EU liefern (schließt DigiKey aus)
   nur_eu_begruendung: "Kurze Lieferwege, keine Einfuhrabwicklung, Fertigungsdaten verbleiben in der EU."
 
 # Lieferort für Preisabfragen aus KiCad
@@ -76,3 +77,47 @@ anbieter:
     codes: {}                     # z. B. {orderType: ?, loetstopplack: {gruen: ?}, oberflaeche: {hasl_bleifrei: ?}}
     felder: {}                    # z. B. {warenwert: ?, versand: ?, liefertage: ?}
     versandtage: 0                # Transporttage, falls die Antwort nur Fertigungstage nennt
+
+# Bauteile. Ohne Zugangsdaten erscheint der Distributor als Spalte zum Eintragen.
+# versand: {ab Warenwert netto: Kosten netto}. Bitte mit den für Ihr Kundenkonto geltenden Bedingungen abgleichen.
+distributoren:
+  digikey:                        # Schlüssel: DIGIKEY_CLIENT_ID, DIGIKEY_CLIENT_SECRET (developer.digikey.com)
+    aktiv: true
+    name: DigiKey
+    land: US
+    abgaben_inklusive: true       # DDP bei Versand mit UPS oder FedEx, nicht mit DHL
+    versand: {0: 18.00, 50: 0}    # DigiKey-Seiten nennen teils auch 25 EUR und Freigrenze 75 EUR: prüfen
+    url: "https://www.digikey.de"
+  tme:                            # Schlüssel: TME_TOKEN, TME_SECRET (developers.tme.eu)
+    aktiv: true
+    name: TME
+    land: PL
+    versand: {}                   # nicht belegt, bitte eintragen; bis dahin werden Preise gezeigt, aber nicht gewertet
+    url: "https://www.tme.eu/de/"
+  farnell:                        # Schlüssel: FARNELL_API_KEY (partner.element14.com)
+    aktiv: true
+    name: Farnell
+    land: DE                      # Land der Rechnungsstellung bzw. Lieferung bitte bestätigen lassen
+    laden: de.farnell.com
+    versand: {75: 0}              # darunter nicht belegt, bitte eintragen
+    url: "https://de.farnell.com"
+  rs:                             # keine öffentliche Schnittstelle, daher Angebotsanfrage und Eintrag von Hand
+    aktiv: true
+    name: RS
+    land: DE
+    url: "https://de.rs-online.com"
+
+# Bestückung (PCBA)
+bestuecker:
+  pcbway:                         # Schlüssel: PCBWAY_API_KEY; nennt nur Bestückungskosten bei beigestelltem Material
+    aktiv: false
+    name: PCBWay
+    land: CN
+    waehrung: USD
+    versandart: 1
+manuelle_bestuecker:
+  - {name: AISLER, land: DE, url: "https://aisler.net"}
+  - {name: Beta LAYOUT, land: DE, url: "https://www.beta-layout.com"}
+  - {name: Eurocircuits, land: BE, url: "https://www.eurocircuits.com"}
+  - {name: LeitOn, land: DE, url: "https://www.leiton.de/leiterplattenbestueckung.html"}
+  - {name: PCBAexpress, land: DE, url: "https://pcbaexpress.de/"}

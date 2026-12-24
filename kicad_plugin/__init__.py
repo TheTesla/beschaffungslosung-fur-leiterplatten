@@ -27,7 +27,12 @@ def sende(board) -> str:
     ordner = datei.parent / "beschaffung" / datei.stem
     spez, hinweise = kicad.spezifikation(board)
     gerber = kicad.gerber(board, ordner / "gerber.zip")      # bleibt lokal, bis der Upload auf der Seite bestätigt wird
-    return seite.starte(seite.Vorgang(datei.stem, ordner, spez, hinweise, seite.einstellungen(vorlage), gerber, kicad.aisler_projekt(board)))
+    v = seite.Vorgang(datei.stem, ordner, spez, hinweise, seite.einstellungen(vorlage), gerber, kicad.aisler_projekt(board))
+    teile, orte = kicad.bauteile(board)
+    if not teile:
+        return seite.starte(v)
+    b = seite.Bauteile(datei.stem, ordner / "bauteile", teile, v.konfig_pfad, v)
+    return seite.starte(v, b, seite.Bestueckung(v, b, orte, ordner / "bestueckung"))
 
 
 class PreisePlugin(pcbnew.ActionPlugin):

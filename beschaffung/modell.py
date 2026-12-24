@@ -7,6 +7,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
+import os
+
 import yaml
 
 EU = set("AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK".split())
@@ -89,12 +91,34 @@ class Angebot:
     demo: bool = False
     fertigungsland: str = ""        # ISO, leer = nicht angegeben
     mwst_satz: Decimal | None = None  # nur falls abweichend vom Regelsatz
+    abgaben_inklusive: bool = False # Verkäufer trägt Zoll und Einfuhrabwicklung (DDP)
+    positionen: list = field(default_factory=list)  # nur Bauteile: Einzelpreise je Position
+
+
+ZUGANG = {"digikey": ("DIGIKEY_CLIENT_ID", "DIGIKEY_CLIENT_SECRET"), "tme": ("TME_TOKEN", "TME_SECRET"), "farnell": ("FARNELL_API_KEY",)}
+ABSCHNITT = {"bauteile": ("distributoren", "manuelle_distributoren"), "bestueckung": ("bestuecker", "manuelle_bestuecker")}
+
+
+def quellen(konfig: dict, art: str | None) -> tuple[dict, list[dict]]:
+    """Automatisch abfragbare und von Hand zu erfassende Anbieter für diese Beschaffungsart."""
+    auto_name, hand_name = ABSCHNITT.get(art or "", ("anbieter", "manuelle_anbieter"))
+    auto = {k: v for k, v in (konfig.get(auto_name) or {}).items() if (v or {}).get("aktiv")}
+    hand = list(konfig.get(hand_name) or [])
+    if art == "bauteile":        # ohne Schnittstelle oder Zugangsdaten bleibt der Distributor als Spalte zum Eintragen erhalten
+        ohne = [k for k in auto if k not in ZUGANG or not all(os.environ.get(n) for n in ZUGANG[k])]
+        hand += [{"name": auto[k].get("name", k), "land": auto[k].get("land", ""), "url": auto[k].get("url", "")} for k in ohne]
+        auto = {k: v for k, v in auto.items() if k not in ohne}
+    return auto, hand
+
+
+def nur_eu(konfig: dict, art: str | None) -> bool:
+    return bool(konfig["vergabe"].get("nur_eu_bauteile" if art == "bauteile" else "nur_eu"))
 
 
 def pruefe_bedarf(b: dict, nur_technik: bool = False) -> dict:
     """nur_technik: für die Preistabelle genügen Spezifikation und Lieferort."""
     if nur_technik:
-        b = {"vorgangsnummer": "Preistabelle", "titel": "Leiterplatte", "begruendung": "-", "geschaetzter_auftragswert_netto": 0,
+        b = {"vorgangsnummer": "Preistabelle", "titel": {"bauteile": "Bauteile", "bestueckung": "Bestückung"}.get(b.get("art"), "Leiterplatte"), "begruendung": "-", "geschaetzter_auftragswert_netto": 0,
              "menge": 1, **{k: v for k, v in b.items() if v not in (None, "")}}
     pflicht(b, "vorgangsnummer titel begruendung menge geschaetzter_auftragswert_netto spezifikation lieferung", "Bedarf")
     if not isinstance(b["menge"], int) or isinstance(b["menge"], bool) or b["menge"] < 1:
@@ -108,6 +132,10 @@ def pruefe_bedarf(b: dict, nur_technik: bool = False) -> dict:
     if b.get("art") == "leiterplatte":
         pflicht(b["spezifikation"], "lagen laenge_mm breite_mm dicke_mm oberflaeche kupfer_oz loetstopplack "
                 "bestueckungsdruck min_bahn_abstand_mil min_bohrung_mm", "Bedarf/spezifikation (Leiterplatte)")
+    if b.get("art") == "bestueckung":
+        pflicht(b["spezifikation"], "umfang verschiedene_bauteile smd_bauteile tht_bauteile seiten", "Bedarf/spezifikation (Bestückung)")
+    if b.get("art") == "bauteile" and not b.get("stueckliste"):
+        raise EingabeFehler("Bedarf: die Stückliste ist leer")
     return b
 
 

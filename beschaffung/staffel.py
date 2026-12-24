@@ -11,7 +11,7 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-from .modell import EingabeFehler, euro
+from .modell import EingabeFehler, euro, quellen
 from .wertung import Kurse, Zeile, lade_kurse, werte
 
 
@@ -57,7 +57,7 @@ def berechne(bedarf: dict, konfig: dict, mengen: list[int], ordner: Path, ziel: 
             m.zellen.setdefault((menge, z.angebot.anbieter), z)     # bestes Angebot steht zuerst
         for name, grund in fehler.items():
             m.fehler[menge, name] = grund
-    namen = {n for _, n in [*m.zellen, *m.fehler]} | {a["name"] for a in konfig.get("manuelle_anbieter") or []}
+    namen = {n for _, n in [*m.zellen, *m.fehler]} | {a["name"] for a in quellen(konfig, bedarf.get("art"))[1]}
     # Anbieter mit Preisen zuerst, sonst alphabetisch
     m.anbieter = sorted(namen, key=lambda n: (not any((q, n) in m.zellen for q in mengen), n.casefold()))
     return m
@@ -75,14 +75,14 @@ def text_matrix(m: Matrix) -> str:
                       *map(zeile, reihen), "", *gruende])
 
 
-def excel_matrix(pfad: Path, m: Matrix) -> None:
+def excel_matrix(pfad: Path, m: Matrix, titel: str = "Preis je Stück") -> None:
     from .ausgabe import DEMO, _sicher
     wb = Workbook()
     ws = wb.active
     ws.title = "Preis je Stück"
     grund = dict(name="Arial", size=10)
     linie = Border(*[Side(style="thin", color="BFBFBF")] * 4)
-    ws["A1"], ws["A2"] = _sicher(f"Preis je Stück: {m.titel}"), "EUR brutto, einschließlich Versand, Zoll und Umsatzsteuer"
+    ws["A1"], ws["A2"] = _sicher(f"{titel.split(',')[0]}: {m.titel}"), "EUR brutto, einschließlich Versand, Zoll und Umsatzsteuer"
     ws["A1"].font, ws["A2"].font = Font(name="Arial", size=14, bold=True), Font(**grund)
     if m.demo:
         ws["A3"] = DEMO
