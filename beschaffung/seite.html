@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preisvergleich</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fl:#f3f5f7;--tx:#1b2430;--g:#5b6776;--l:#d3d9e0;--a:#1f4e8c;--at:#fff;--b:#d9efd0;--bt:#174d12;--w:#8a4b00;--f:#a61b1b}
+@media(prefers-color-scheme:dark){:root{--bg:#14181d;--fl:#1e242b;--tx:#e6eaef;--g:#a0acb9;--l:#38424d;--a:#8ab8f0;--at:#10151b;--b:#234a22;--bt:#d3f3cb;--w:#f0b565;--f:#ff9c9c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:24px 20px 60px}h1{font-size:26px;margin:0 0 2px;overflow-wrap:anywhere}h2{font-size:19px;margin:0 0 12px}
+p{margin:0 0 12px}.g{color:var(--g)}.w{color:var(--w)}.f{color:var(--f)}
+form.ein{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;background:var(--fl);padding:16px;border-radius:8px;margin:16px 0}
+label{display:grid;gap:3px;font-size:14px;color:var(--g)}input,select,textarea{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--l);border-radius:6px;padding:7px 9px;min-width:0;max-width:100%}
+button,a.k{font:inherit;border:1px solid var(--l);background:var(--bg);color:var(--tx);border-radius:6px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button.h{background:var(--a);border-color:var(--a);color:var(--at);font-weight:600}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}a{color:var(--a)}
+.roll{overflow-x:auto;border:1px solid var(--l);border-radius:8px}table{border-collapse:collapse;width:100%}
+th,td{padding:10px 14px;border-bottom:1px solid var(--l);text-align:right;vertical-align:top;white-space:nowrap;font-variant-numeric:tabular-nums}
+tbody tr:last-child>*{border-bottom:0}thead th{background:var(--fl);text-align:center}tbody th{background:var(--fl);position:sticky;left:0}
+thead th:first-child{position:sticky;left:0;z-index:1}td small,th small{display:block;color:var(--g);font-weight:400;font-size:13px}
+td.b{background:var(--b);color:var(--bt);font-weight:700}td.b small{color:inherit}td.x>span{text-decoration:line-through;color:var(--g)}
+th button{padding:3px 9px;font-size:13px;margin-top:4px}.reihe{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+#lage{min-height:26px;margin:12px 0}ul{margin:6px 0;padding-left:20px;font-size:14px}
+dialog{border:1px solid var(--l);border-radius:10px;background:var(--bg);color:var(--tx);width:min(560px,94vw);padding:22px}dialog::backdrop{background:#0008}
+dialog .fe{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}dialog .breit{grid-column:1/-1}
+label.ha{display:flex;gap:8px;align-items:center}
+</style></head><body><main>
+<h1 id="name">Preisvergleich</h1><p class="g" id="eck"></p><p class="f" id="demo" hidden>Enthält erfundene Demodaten, nicht für echte Beschaffungen verwenden.</p>
+<div id="hin"></div>
+<form class="ein" id="ein">
+<label>Oberfläche<select name="oberflaeche"></select></label><label>Lötstopplack<select name="loetstopplack"></select></label><label>Tg<select name="tg"></select></label>
+<label>Stückzahlen<input name="mengen" size="20" required></label><label>PLZ<input name="plz" size="6"></label><label>Lieferort<input name="ort" size="14"></label>
+<button class="h" id="ab">Preise abrufen</button></form>
+<div id="lage" role="status"></div>
+<section id="erg" hidden><h2>Preis je Stück, brutto einschließlich Versand</h2><div class="roll"><table id="tab"></table></div>
+<p class="g" id="leg" style="margin-top:10px"></p><div id="gr"></div>
+<div class="reihe"><button id="neu">Weiteren Anbieter eintragen</button><button id="ais">Design zu AISLER hochladen</button><a class="k" href="datei/Preistabelle.xlsx">Tabelle als Excel</a><button class="h" id="ant">Beschaffungsantrag erstellen</button></div></section>
+<p class="g" style="font-size:14px">Diese Seite läuft nur auf Ihrem Rechner, solange KiCad geöffnet ist. Bestellt wird nichts. Einstellungen: <span id="kf"></span></p>
+</main>
+<dialog id="dp"><form><h2></h2><p id="dpl"></p><div class="fe" id="dpf"></div><p class="f" role="alert"></p><div class="reihe"><button class="h">Speichern</button><button type="button" data-zu>Abbrechen</button></div></form></dialog>
+<dialog id="da"><form><h2>Beschaffungsantrag erstellen</h2><div class="fe">
+<label>Stückzahl<select name="menge"></select></label><label>Vorgangsnummer<input name="vorgangsnummer" required></label>
+<label class="breit">Gegenstand<input name="titel" required></label><label class="breit">Begründung des Bedarfs<textarea name="begruendung" rows="3" required></textarea></label>
+<label>Geschätzter Auftragswert netto (EUR)<input name="wert" inputmode="decimal" required></label><label>Bedarfsstelle<input name="bedarfsstelle"></label>
+<label>Haushaltsstelle<input name="haushaltsstelle"></label><label class="breit" id="wen"><span></span><textarea name="weniger" rows="2"></textarea></label></div>
+<p class="f" role="alert"></p><div class="reihe"><button class="h">Erstellen</button><button type="button" data-zu>Abbrechen</button></div></form></dialog>
+<script>
+const $=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e},de=x=>x==null?"":String(x).replace(".",",");
+let z,belegt=false;
+async function ruf(was,d){const r=await fetch(was,d?{method:"POST",body:JSON.stringify(d)}:{}).catch(()=>{throw Error("Keine Verbindung. Ist KiCad noch geöffnet? Bitte dort erneut senden.")});const j=await r.json();if(!r.ok)throw Error(j.fehler);return j}
+function lage(t,f){$("lage").replaceChildren(el("span",t,f?"f":""))}
+async function tu(text,arbeit,fehler){if(belegt)return;belegt=true;document.querySelectorAll("button").forEach(b=>b.disabled=true);if(text)lage(text);
+ try{const j=await arbeit();if(j&&j.zustand){z=j.zustand;zeige()}return j}catch(e){if(text)lage("");if(fehler)fehler.textContent=e.message;else lage(e.message,true)}
+ finally{belegt=false;document.querySelectorAll("button").forEach(b=>b.disabled=false)}}
+function fuelle(){const f=$("ein").elements;for(const k in z.auswahl){f[k].replaceChildren(...Object.entries(z.auswahl[k]).map(([w,t])=>{const o=el("option",t);o.value=w;return o}));f[k].value=z.spez[k]}
+ f.mengen.value=z.mengen.join(", ");f.plz.value=z.plz;f.ort.value=z.ort}
+function zeige(){const s=z.spez;$("name").textContent=document.title="Preisvergleich "+z.name;
+ $("eck").textContent=`${s.lagen} Lagen, ${de(s.laenge_mm)} × ${de(s.breite_mm)} mm, ${de(s.dicke_mm)} mm dick, FR-4, Leiterbahn/Abstand ${s.min_bahn_abstand_mil} mil, Bohrung ab ${de(s.min_bohrung_mm)} mm, Kupfer außen ${s.kupfer_oz*35} µm`+(s.lagen>2?`, innen ${s.kupfer_innen_oz*35} µm`:"");
+ $("demo").hidden=!z.demo;$("kf").textContent=z.konfig;$("ais").hidden=!z.aisler;
+ $("hin").replaceChildren();if(z.hinweise.length&&!z.bestaetigt){$("hin").append(el("p","Bitte vor dem Abruf prüfen:","w"));const u=el("ul",null,"w");z.hinweise.forEach(h=>u.append(el("li",h)));$("hin").append(u)}
+ $("erg").hidden=!z.zeilen.length;if(!z.zeilen.length)return;
+ const k=el("tr");k.append(el("th","Stückzahl"));z.spalten.forEach(a=>{const h=el("th",a.name);h.scope="col";if(a.automatisch)h.append(el("small","automatisch"));else{const b=el("button","Preis eintragen");b.onclick=()=>preis(a);b.setAttribute("aria-label","Preis eintragen: "+a.name);h.append(el("br"),b)}k.append(h)});
+ const kopf=el("thead");kopf.append(k);const t=el("tbody"),gr=new Map;
+ z.zeilen.forEach(r=>{const q=el("tr"),h=el("th",r.menge);h.scope="row";q.append(h);r.zellen.forEach((c,i)=>{const d=el("td",null,c.bester?"b":c.preis&&!c.gueltig?"x":"");d.append(el("span",c.preis||"–"));
+  if(c.gueltig)d.append(el("small",`gesamt ${c.gesamt}`+(c.tage!=null?`, ${c.tage} Tage`:"")));else if(c.preis)d.append(el("small","nicht wertbar"));d.title=c.grund;
+  if(!c.gueltig&&c.grund!=="kein Angebot"){const s=z.spalten[i].name+": "+c.grund;gr.set(s,[...(gr.get(s)||[]),r.menge])}q.append(d)});t.append(q)});
+ $("tab").replaceChildren(kopf,t);
+ $("leg").textContent="Grün: günstigster gültiger Preis. Automatische Preise sind unverbindlich."+(z.nur_eu?" Gewertet wird nur Fertigung in der EU.":"")+(z.kurse?" Wechselkurse: "+z.kurse+".":"");
+ $("gr").replaceChildren();if(gr.size){const u=el("ul",null,"g");gr.forEach((m,s)=>u.append(el("li",s+(m.length<z.zeilen.length?` (${m.join(", ")} Stück)`:""))));$("gr").append(u)}}
+function eingabe(n,t,w,x={}){const l=el("label",t),i=el("input");i.name=n;i.value=de(w);Object.assign(i,x);l.append(i);return l}
+function preis(a){const d=$("dp"),f=d.querySelector("form"),e=a?a.erfasst:{preise:{}};d.querySelector("h2").textContent=a?"Preise eintragen: "+a.name:"Weiteren Anbieter eintragen";f.querySelector(".f").textContent="";
+ $("dpl").replaceChildren();if(a&&/^https:\/\//.test(a.url)){const l=el("a","Kalkulator von "+a.name+" öffnen");l.href=a.url;l.target="_blank";l.rel="noopener noreferrer";$("dpl").append(l)}
+ const F=$("dpf");F.replaceChildren();if(!a){const l=eingabe("anbieter","Anbieter","",{required:true});l.className="breit";F.append(l)}
+ z.mengen.forEach(q=>F.append(eingabe("p"+q,`Gesamtpreis netto für ${q} Stück (EUR)`,e.preise[q],{inputMode:"decimal"})));
+ F.append(eingabe("versand","Versand netto (EUR), 0 = frei",e.versand,{inputMode:"decimal",required:true}),eingabe("liefertage","Lieferzeit mit Versand (Tage)",e.liefertage,{inputMode:"numeric"}),
+  eingabe("land","Lieferung aus (z. B. DE)",e.land,{maxLength:2,required:true}),eingabe("fertigungsland","Fertigung in (z. B. DE)",e.fertigungsland,{maxLength:2,required:true}));
+ const l=el("label",null,"ha breit"),c=el("input");c.type="checkbox";c.name="bindend";c.checked=!!e.bindend;l.append(c,"Verbindliches Angebot, nicht nur Preisauskunft");F.append(l);
+ f.onsubmit=async v=>{v.preventDefault();const g=f.elements,p={};z.mengen.forEach(q=>p[q]=g["p"+q].value);
+  const j=await tu("Vergleich wird aktualisiert …",()=>ruf("preis",{anbieter:a?a.name:g.anbieter.value,preise:p,versand:g.versand.value,liefertage:g.liefertage.value,land:g.land.value,fertigungsland:g.fertigungsland.value,bindend:g.bindend.checked}),f.querySelector(".f"));if(j){d.close();lage("Preise gespeichert.")}};d.showModal()}
+async function abrufen(){const f=$("ein").elements,d={};["oberflaeche","loetstopplack","tg","mengen","plz","ort"].forEach(k=>d[k]=f[k].value);
+ if(await tu("Preise werden abgerufen, das kann bis zu einer Minute dauern …",()=>ruf("abrufen",d)))lage("Preise abgerufen.")}
+$("ein").onsubmit=e=>{e.preventDefault();abrufen()};$("neu").onclick=()=>preis(null);
+$("ais").onclick=async()=>{if(!confirm("Die Gerber- und Bohrdaten dieser Platine werden an AISLER (aisler.net) übertragen. Bestellt wird nichts. Hochladen?"))return;
+ const j=await tu("Design wird zu AISLER hochgeladen …",()=>ruf("aisler",{}));if(j){const l=el("a","AISLER-Projektseite mit Preis öffnen");l.href=j.adresse;l.target="_blank";l.rel="noopener noreferrer";$("lage").replaceChildren(el("span","Hochgeladen. "),l,el("span",". Den Preis danach in der Spalte AISLER eintragen."))}};
+$("ant").onclick=()=>{const d=$("da"),f=d.querySelector("form"),g=f.elements;f.querySelector(".f").textContent="";g.menge.replaceChildren(...z.zeilen.map(r=>{const o=el("option",`${r.menge} Stück (${r.gueltig} gültige Preise)`);o.value=r.menge;return o}));
+ if(!g.vorgangsnummer.value){g.vorgangsnummer.value=z.jahr+"-";g.titel.value="Leiterplatte "+z.name}
+ const w=()=>{const r=z.zeilen.find(r=>r.menge==g.menge.value);$("wen").hidden=r.gueltig>=z.min_angebote;$("wen").firstChild.textContent=`Nur ${r.gueltig} von ${z.min_angebote} Angeboten: Begründung`};g.menge.onchange=w;w();
+ f.onsubmit=async v=>{v.preventDefault();const b={};for(const n of["vorgangsnummer","titel","begruendung","wert","bedarfsstelle","haushaltsstelle","weniger"])b[n]=g[n].value;b.menge=+g.menge.value;if($("wen").hidden)b.weniger="";
+  const j=await tu("Antrag wird erstellt …",()=>ruf("antrag",b),f.querySelector(".f"));if(j){d.close();const p=[el("span","Antrag erstellt: ")];j.dateien.forEach(n=>{const l=el("a",n);l.href="datei/"+n;p.push(l,el("span","  "))});p.push(el("span","Gespeichert in "+j.ordner,"g"));$("lage").replaceChildren(...p)}};d.showModal()};
+document.querySelectorAll("[data-zu]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+(async()=>{try{z=await ruf("daten");fuelle();zeige();if(!z.zeilen.length){if(z.bestaetigt)abrufen();else lage("Angaben prüfen, dann „Preise abrufen“ klicken. Beim nächsten Mal geht es ohne Rückfrage.")}}catch(e){lage(e.message,true)}})();
+</script></body></html>

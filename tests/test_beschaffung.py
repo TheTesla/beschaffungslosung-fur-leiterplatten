@@ -1,4 +1,5 @@
 import json
+import urllib.error
 from datetime import date
 from decimal import Decimal as D
 from pathlib import Path
@@ -251,3 +252,89 @@ def test_leiton_lehnt_ab(bedarf, attrappe, spez, text):
     bedarf["spezifikation"].update(spez)
     with pytest.raises(A.AnbieterFehler, match=text):
         A.leiton(bedarf, {}, lambda *x: "", LeitonAttrappe(**attrappe))
+
+
+@pytest.fixture
+def seite(tmp_path):
+    import urllib.request
+    from beschaffung import seite as S
+    k = tmp_path / "konfig.yaml"
+    k.write_text((W / "konfig.yaml").read_text().replace("quelle: ezb", "quelle: manuell\n  stand: 2026-01-01").replace("aktiv: true", "aktiv: false"))
+    spez = lade_yaml(W / "beispiel/bedarf.yaml")["spezifikation"]
+    neu = lambda hinweise=(), **s: S.Vorgang("Test", tmp_path / "v", {**spez, **s}, list(hinweise), k)
+    adresse = S.starte(neu())
+    host = adresse.split("/")[2]
+
+    def ruf(was, d=None, basis=adresse, **kopf):
+        kopf = {"Origin": f"http://{host}", **kopf} if d is not None else kopf
+        r = urllib.request.Request(basis + was, None if d is None else json.dumps(d).encode(), kopf)
+        try:
+            with urllib.request.urlopen(r, timeout=20) as a:
+                return a.status, a.read()
+        except urllib.error.HTTPError as e:
+            return e.code, e.read()
+    ruf.neu, ruf.adresse, ruf.starte = neu, adresse, S.starte
+    return ruf
+
+
+EIN = {"oberflaeche": "enig", "loetstopplack": "gruen", "tg": "TG150", "mengen": "10, 50", "plz": "12345", "ort": "Musterstadt"}
+PREIS = {"preise": {"10": "142,00", "50": "1.410,00"}, "versand": "0", "liefertage": "9", "land": "de", "fertigungsland": "DE"}
+
+
+def test_seite_ablauf(seite):
+    assert b"Preisvergleich" in seite("")[1]
+    assert seite("abrufen", EIN)[0] == 200
+    for n in ("AISLER", "Eurocircuits", "Neuer Fertiger"):
+        code, r = seite("preis", {**PREIS, "anbieter": n})
+        assert code == 200, r
+    z = json.loads(r)["zustand"]
+    assert [s["name"] for s in z["spalten"]][:3] == ["AISLER", "Eurocircuits", "Neuer Fertiger"]
+    assert z["zeilen"][1]["zellen"][0]["preis"] == "33,56 €" and z["zeilen"][1]["gueltig"] == 3
+    antrag = {"menge": 50, "vorgangsnummer": "2026-1", "titel": "T", "begruendung": "B", "wert": "1.500,00"}
+    assert seite("antrag", {**antrag, "vorgangsnummer": "../x"})[0] == 400
+    assert seite("antrag", antrag)[0] == 200
+    for d in ("Beschaffungsantrag.docx", "Preisvergleich.xlsx", "Preistabelle.xlsx"):
+        assert seite("datei/" + d)[1][:2] == b"PK"
+    # gleiche Platine: Preise gelten weiter; geänderte Platine: nicht mehr
+    for lagen, gueltig in ((4, 3), (6, 0)):
+        v = seite.neu(lagen=lagen)
+        v.rechne()
+        assert v.zustand()["zeilen"][1]["gueltig"] == gueltig
+
+
+def test_seite_weniger_als_drei(seite):
+    seite("abrufen", EIN)
+    seite("preis", {**PREIS, "anbieter": "AISLER"})
+    a = {"menge": 50, "vorgangsnummer": "2026-1", "titel": "T", "begruendung": "B", "wert": "1500"}
+    code, r = seite("antrag", a)
+    assert code == 400 and "nur 1 von mindestens 3" in json.loads(r)["fehler"]
+    assert seite("antrag", {**a, "weniger": "Eilbedarf"})[0] == 200
+
+
+def test_seite_bestaetigung_wird_gemerkt(seite):
+    h = ["Oberfläche nicht im Lagenaufbau festgelegt, Standardwert angenommen"]
+    v = seite.neu(h, oberflaeche="hasl_bleifrei")
+    assert not v.bestaetigt
+    v.abrufen(EIN)
+    v = seite.neu(h, oberflaeche="hasl_bleifrei")
+    assert v.bestaetigt and v.spez["oberflaeche"] == "enig" and v.mengen == [10, 50]
+    v = seite.neu(oberflaeche="osp")       # jetzt in der Platine festgelegt: Platine hat Vorrang
+    assert v.spez["oberflaeche"] == "osp"
+
+
+def test_seite_schutz(seite):
+    assert seite("daten", Host="boese.example")[0] == 404
+    assert seite("abrufen", EIN, Origin="https://boese.example")[0] == 404
+    assert seite("daten", basis=seite.adresse.rsplit("/", 2)[0] + "/falsch/")[0] == 404
+    assert seite("datei/..%2f..%2fkonfig.yaml")[0] == 404
+    assert seite("sperre", {})[0] == 404
+
+
+@pytest.mark.parametrize("t,w", [("1.234,50", 1234.5), ("80", 80), ("12.5", 12.5), ("", None), ("1.234", EingabeFehler), ("-1", EingabeFehler), ("nan", EingabeFehler)])
+def test_deutsche_zahl(t, w):
+    from beschaffung.seite import zahl
+    if w is EingabeFehler:
+        with pytest.raises(EingabeFehler):
+            zahl(t, "x")
+    else:
+        assert zahl(t, "x") == w

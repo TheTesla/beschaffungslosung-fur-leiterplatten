@@ -12,16 +12,21 @@ Das Programm **bestellt nichts** und versendet keine E-Mails.
 
 1. `python3 kicad_paket.py` baut `beschaffung-kicad.zip`. In KiCad: *Plugin and Content Manager > Aus Datei installieren*.
 2. Einmalig in der KiCad-Eingabeaufforderung: `python -m pip install pyyaml openpyxl python-docx`.
-3. Im Platineneditor auf **Preise vergleichen** klicken.
+3. Im Platineneditor auf **Senden: Preise vergleichen** klicken. Der Vergleich öffnet sich im Browser.
 
-Das Fenster liest Lagen, Maße, Dicke, Strukturbreite und Bohrungen aus der Platine und zeigt die Preise **je Stück**:
-Stückzahlen untereinander, Anbieter nebeneinander, günstigster gültiger Preis grün.
+Die Seite zeigt die Preise **je Stück**: Stückzahlen untereinander, Anbieter nebeneinander, günstigster gültiger Preis grün.
 
-- Angaben prüfen (Oberfläche, Tg, Kupfer), dann **Preise abrufen**. Übertragen werden nur technische Eckdaten, an PCBWay und JLCPCB auch PLZ und Ort.
-- **Design zu AISLER hochladen** überträgt nach Rückfrage die Gerberdaten und öffnet die Projektseite mit dem Preis.
-  AISLER gibt den Preis auf diesem Weg nicht maschinell zurück; per Doppelklick auf die Spalte eintragen.
+- Sind Oberfläche und Lackfarbe im Lagenaufbau festgelegt, startet der Abruf sofort. Sonst einmal prüfen und
+  **Preise abrufen** klicken; die Bestätigung wird für die nächsten Klicks gemerkt.
+- Übertragen werden nur technische Eckdaten, an PCBWay und JLCPCB auch PLZ und Ort.
+- **Preis eintragen** in der Spalte für Fertiger ohne Schnittstelle, mit Link zu deren Webseite.
+- **Design zu AISLER hochladen** überträgt nach Rückfrage die Gerberdaten und verlinkt die Projektseite mit dem Preis.
+  AISLER gibt den Preis auf diesem Weg nicht maschinell zurück.
 - Ändert sich die Platine, werden früher erfasste Preise automatisch als nicht wertbar markiert.
-- **Beschaffungsantrag…** erzeugt Antrag und Preisvergleich für eine Stückzahl.
+- **Beschaffungsantrag erstellen** erzeugt Antrag und Preisvergleich für eine Stückzahl zum Herunterladen.
+
+Die Seite läuft nur auf dem eigenen Rechner (127.0.0.1) und nur, solange KiCad geöffnet ist.
+Der Link lässt sich deshalb nicht an andere weitergeben; dafür die Excel- und Word-Dateien nutzen.
 
 Einstellungen: `~/.beschaffung/konfig.yaml`. API-Schlüssel: `~/.beschaffung/zugang.env` (Zeilen `NAME=Wert`, Klartext:
 Datei nur für das eigene Konto lesbar machen). Vorgänge liegen neben der Platine im Ordner `beschaffung/`.

@@ -39,6 +39,7 @@ def baue(ziel: Path = W / "beschaffung-kicad.zip") -> Path:
             z.write(f, f"plugins/{f.name}")
         for f in sorted((W / "beschaffung").glob("*.py")):
             z.write(f, f"plugins/beschaffung/{f.name}")
+        z.write(W / "beschaffung/seite.html", "plugins/beschaffung/seite.html")
     return ziel
 
 
