@@ -1,0 +1,12 @@
+demo: true
+anbieter: Alpenplatine Test GmbH
+land: AT
+fertigungsland: AT
+waehrung: EUR
+warenwert_netto: 410.00
+versand_netto: 0
+menge: 50
+liefertage: 9
+gueltig_bis: 2099-12-31
+bindend: true
+staffel: {5: 99.00, 10: 142.00, 25: 236.00, 50: 410.00, 100: 598.00}

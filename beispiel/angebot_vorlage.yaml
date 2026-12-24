@@ -1,0 +1,15 @@
+# Vorlage für Angebote per E-Mail, PDF oder Webshop. Kopieren nach angebote/<anbieter>.yaml
+anbieter:
+land: DE                    # Land, aus dem geliefert wird
+fertigungsland:             # ISO-Code, z. B. DE
+waehrung: EUR
+warenwert_netto:            # Gesamtpreis aller Stücke, netto, mit Dezimalpunkt
+versand_netto:              # 0 eintragen, wenn versandkostenfrei
+menge:
+liefertage:                 # Kalendertage, Fertigung und Versand
+eingegangen_am:             # JJJJ-MM-TT
+angebotsnummer:
+gueltig_bis:                # JJJJ-MM-TT
+bindend: true               # false bei Webshop-Preisen und Preisauskünften
+abweichungen: []            # jeder Eintrag schließt das Angebot aus
+beleg:                      # Dateiname des Angebots im selben Ordner, z. B. angebot.pdf

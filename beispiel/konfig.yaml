@@ -1,0 +1,13 @@
+# Beispielkonfiguration: ohne Internet lauffähig, Kurs frei erfunden
+dienststelle: {name: Musterbehörde, organisationseinheit: Beschaffung}
+vergabe:
+  direktauftrag_bis_netto: 50000
+  rechtsgrundlage: "§ 55 Abs. 2 BHO (Fassung ab 01.07.2026)"
+  eu_schwelle_netto: 140000
+  min_angebote: 3
+  nur_eu: true
+  nur_eu_begruendung: "Kurze Lieferwege, keine Einfuhrabwicklung, Fertigungsdaten verbleiben in der EU."
+abgaben: {ust_satz: 19, zollsatz: 0, einfuhr_nebenkosten_eur: 20}
+wertung: {preis: 100, lieferzeit: 0}
+wechselkurse: {quelle: manuell, stand: 2026-12-23, beleg: "DEMO-Kurs, erfunden", je_euro: {USD: 1.10}}
+anbieter: {}

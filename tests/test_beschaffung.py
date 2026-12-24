@@ -1,0 +1,253 @@
+import json
+from datetime import date
+from decimal import Decimal as D
+from pathlib import Path
+
+import pytest
+
+from beschaffung import anbieter as A
+from beschaffung.cli import main
+from beschaffung.modell import Angebot, EingabeFehler, dezimal, lade_yaml, pruefe_bedarf, pruefe_konfig
+from beschaffung.wertung import Kurse, ezb_auswerten, ordne_ein, werte
+
+W = Path(__file__).parent.parent
+KURSE = Kurse({"EUR": D(1), "USD": D("1.25")}, "2026-12-23", "Test")
+
+
+@pytest.fixture
+def bedarf():
+    return pruefe_bedarf(lade_yaml(W / "beispiel/bedarf.yaml"))
+
+
+@pytest.fixture
+def konfig():
+    k = pruefe_konfig(lade_yaml(W / "beispiel/konfig.yaml"))
+    k["vergabe"]["nur_eu"] = False
+    return k
+
+
+def ang(name="X", ware="100", versand="10", **k):
+    return Angebot(name, k.pop("land", "DE"), k.pop("waehrung", "EUR"), D(ware), None if versand is None else D(versand),
+                   k.pop("menge", 50), k.pop("liefertage", 10), "test", "", **k)
+
+
+def rechne(bedarf, konfig, *a):
+    return werte(list(a), bedarf, konfig, KURSE, date(2026, 12, 24))
+
+
+def test_einstandspreis_drittland(bedarf, konfig):
+    konfig["abgaben"]["zollsatz"] = 5
+    [z] = rechne(bedarf, konfig, ang(land="CN", waehrung="USD", ware="100", versand="25"))
+    assert (z.ware, z.versand, z.zoll, z.neben, z.netto, z.ust, z.brutto) == tuple(map(D, "80 20 5 20 125 23.75 148.75".split()))
+
+
+def test_eu_ohne_zoll(bedarf, konfig):
+    [z] = rechne(bedarf, konfig, ang(land="NL"))
+    assert z.netto == 110 and z.brutto == D("130.90")
+
+
+@pytest.mark.parametrize("a,grund", [
+    (dict(versand=None), "Versandkosten"), (dict(menge=49), "49 statt 50"), (dict(liefertage=22), "Lieferzeit 22"),
+    (dict(liefertage=None), "Lieferzeit nicht"), (dict(abweichungen=["2 Lagen"]), "Abweichung"),
+    (dict(gueltig_bis=date(2026, 12, 23)), "Bindefrist"), (dict(waehrung="CHF"), "Wechselkurs"), (dict(ware="0"), "kein Preis")])
+def test_ausschluss(bedarf, konfig, a, grund):
+    [z] = rechne(bedarf, konfig, ang(**a))
+    assert z.rang is None and grund in "; ".join(z.ausschluss)
+
+
+@pytest.mark.parametrize("land,fertigung,ok", [("DE", "HU", True), ("DE", "CN", False), ("CN", "CN", False), ("DE", "", False)])
+def test_nur_eu(bedarf, konfig, land, fertigung, ok):
+    konfig["vergabe"]["nur_eu"] = True
+    [z] = rechne(bedarf, konfig, ang(land=land, fertigungsland=fertigung))
+    assert (z.rang == 1) is ok
+
+
+def test_erfassungsboegen(tmp_path, capsys):
+    basis = [str(W / "beispiel/bedarf.yaml"), "--konfig", str(tmp_path / "k.yaml"), "--ausgabe", str(tmp_path), "--angebote", str(tmp_path / "a")]
+    (tmp_path / "k.yaml").write_text((W / "konfig.yaml").read_text().replace("quelle: ezb", "quelle: manuell\n  stand: 2026-01-01").replace("aktiv: true", "aktiv: false"))
+    assert main(["anfragen", *basis, "--frist", "x"]) == 0
+    p = tmp_path / "a/aisler.yaml"
+    p.write_text(p.read_text().replace("warenwert_netto: ", "warenwert_netto: 5 "))
+    assert main(["anfragen", *basis, "--frist", "x"]) == 0 and "warenwert_netto: 5" in p.read_text()
+    assert main(["vergleich", *basis]) == 2 and "Eurocircuits: Preis noch nicht" in capsys.readouterr().out
+
+
+def test_doppelter_anbieter_zaehlt_einmal(bedarf, konfig):
+    z = rechne(bedarf, konfig, ang("Alpha", "100"), ang(" alpha ", "90"), ang("Beta", "95"))
+    assert [(x.rang, x.angebot.warenwert) for x in z] == [(1, 90), (2, 95), (None, 100)]
+
+
+def test_lieferzeit_gewichtet_und_gleichstand(bedarf, konfig):
+    konfig["wertung"] = {"preis": 50, "lieferzeit": 50}
+    z = rechne(bedarf, konfig, ang("A", "100", "0", liefertage=20), ang("B", "125", "0", liefertage=5))
+    assert [(x.angebot.anbieter, x.punkte) for x in z] == [("B", D(90)), ("A", D("62.5"))]
+    assert [x.rang for x in rechne(bedarf, konfig, ang("A"), ang("B"))] == [1, 1]
+
+
+@pytest.mark.parametrize("wert,zulaessig,verfahren", [("50000", True, "Direkt"), ("50000.01", False, "Vergabe"), ("140000", False, "EU")])
+def test_wertgrenzen(bedarf, konfig, wert, zulaessig, verfahren):
+    bedarf["geschaetzter_auftragswert_netto"] = D(wert)
+    e = ordne_ein(bedarf, konfig, None)
+    assert e.zulaessig is zulaessig and e.verfahren.startswith(verfahren)
+
+
+def test_pcbway(bedarf, monkeypatch):
+    monkeypatch.setenv("PCBWAY_API_KEY", "GEHEIM")
+    bedarf["menge"], gespeichert = 45, {}
+
+    def post(url, body, kopf):
+        b = json.loads(body)
+        assert kopf["api-key"] == "GEHEIM" and url.endswith("/api/Pcb/PcbQuotation")
+        assert (b["Qty"], b["Layers"], b["SurfaceFinish"], b["SolderMask"]) == (50, 4, "Immersion gold", "Green")
+        return json.dumps({"Status": "ok", "Shipping": {"ShipCost": 30.1, "ShipDays": "3-5"}, "priceList": [
+            {"BuildDays": 20, "Price": 50}, {"BuildDays": 8, "Price": 70.35}, {"BuildDays": 3, "Price": 120}]}), {}
+
+    def speichern(art, inhalt):
+        gespeichert[art] = str(inhalt)
+        return art
+    a = A.pcbway(bedarf, {}, speichern, post)
+    assert (a.warenwert, a.versand, a.menge, a.liefertage) == (D("70.35"), D("30.1"), 50, 13)
+    assert "GEHEIM" not in str(gespeichert)
+    with pytest.raises(A.AnbieterFehler, match="falsch"):
+        A.pcbway(bedarf, {}, speichern, lambda *x: ('{"Status":"error","ErrorText":"falsch"}', {}))
+
+
+def test_jlc_signatur_referenzwert():
+    # Referenzwert aus der JLCPCB-Dokumentation, übernommen aus github.com/shanedertrain/jlcpcb-openapi-py
+    assert A.jlc_signatur("z0BWlikshimuyiwBsH1i2qwnzMb3j3kA", "/order/v1/createOrder", "1625208260",
+                          "IZHEJYNIHYZIE8S0LLC0VWTPJVRRTO50",
+                          '{"goodsId":100,"quantity":52,"createdTime":"2024-03-21 10:03:20"}') == "sygwKhKBkLwHVv0c7D+a/A7JTEJjGH/kLugFKh16918="
+
+
+def test_jlcpcb_raet_keinen_preis(bedarf, monkeypatch):
+    for n in ("APP_ID", "ACCESS_KEY", "SECRET_KEY"):
+        monkeypatch.setenv("JLCPCB_" + n, "x")
+    ein = {"land": "CN", "waehrung": "USD", "codes": {"orderType": 1, "loetstopplack": {"gruen": 7}, "oberflaeche": {"enig": 9}}}
+    post = lambda *x: ('{"code":200,"data":{"p":{"preis":12.5},"v":3}}', {})
+    with pytest.raises(A.AnbieterFehler, match="nicht konfiguriert"):
+        A.jlcpcb(bedarf, ein, lambda *x: "", post)
+    ein["felder"] = {"warenwert": "p.preis", "versand": "v"}
+    a = A.jlcpcb(bedarf, ein, lambda *x: "", post)
+    assert (a.warenwert, a.versand) == (D("12.5"), 3)
+
+
+def test_mcp_sse(bedarf):
+    def post(url, body, kopf):
+        n = json.loads(body)
+        if n["method"] == "initialize":
+            return json.dumps({"jsonrpc": "2.0", "id": n["id"], "result": {"protocolVersion": "2025-06-18"}}), {"mcp-session-id": "S"}
+        assert kopf["Mcp-Session-Id"] == "S"
+        if "id" not in n:
+            return "", {}
+        assert n["params"]["arguments"] == {"len": 100, "q": 50}
+        r = {"content": [{"type": "text", "text": '{"total": 99.9, "days": "8"}'}]}
+        return "event: message\ndata: " + json.dumps({"jsonrpc": "2.0", "id": n["id"], "result": r}) + "\n\n", {}
+    ein = dict(name="M", url="https://x/mcp", werkzeug="preis", argumente={"len": "{laenge_mm}", "q": "{menge}"}, land="DE",
+               waehrung="EUR", felder={"warenwert": "total", "liefertage": "days"}, versandtage=2, versand_fest=5)
+    a = A.mcp(bedarf, ein, lambda *x: "", post)
+    assert (a.warenwert, a.versand, a.liefertage) == (D("99.9"), 5, 10)
+
+
+def test_ezb():
+    k = ezb_auswerten(b'<E xmlns="u"><Cube><Cube time="2026-12-23"><Cube currency="USD" rate="1.1"/></Cube></Cube></E>')
+    assert k.werte["USD"] == D("1.1") and k.stand == "2026-12-23"
+
+
+@pytest.mark.parametrize("w", ["1.234,50", "-1", "NaN", None, True])
+def test_dezimal_lehnt_ab(w):
+    with pytest.raises(EingabeFehler):
+        dezimal(w)
+
+
+def test_antrag_nur_mit_drei_oder_begruendung(tmp_path):
+    ordner = tmp_path / "angebote"
+    ordner.mkdir()
+    for n in "ab":
+        (ordner / f"{n}.yaml").write_text((W / f"beispiel/angebote/{n}.yaml").read_text())
+    args = ["antrag", str(W / "beispiel/bedarf.yaml"), "--konfig", str(W / "beispiel/konfig.yaml"),
+            "--ausgabe", str(tmp_path / "o"), "--angebote", str(ordner)]
+    antrag = tmp_path / "o/DEMO-2026-001/Beschaffungsantrag.docx"
+    assert main(args) == 2 and not antrag.exists()
+    assert main([*args, "--begruendung-weniger", "Nur zwei Fertiger am Markt"]) == 0 and antrag.exists()
+    assert main(args) == 2 and not antrag.exists()   # veralteter Antrag wird entfernt
+
+
+def test_staffel(tmp_path, bedarf, konfig):
+    from beschaffung.staffel import berechne, excel_matrix
+    m = berechne(bedarf, konfig, [5, 50], W / "beispiel/angebote", tmp_path, melde=lambda *_: None)
+    assert m.bester(50) == "Fiktiv Circuits Ltd." and m.stueckpreis(50, "Fiktiv Circuits Ltd.") == D("7.919")
+    assert (5, "Musterfertiger Nord GmbH") not in m.zellen      # keine Stufe für 5: kein geschätzter Preis
+    assert m.zellen[5, "Schnellplatine Muster AG"].rang is None
+    excel_matrix(tmp_path / "m.xlsx", m)
+
+
+def test_staffel_naechste_stufe_und_geaenderte_platine(tmp_path):
+    p = tmp_path / "x.yaml"
+    p.write_text("anbieter: X\nland: DE\nwaehrung: EUR\nstaffel: {10: 50, 25: 90}\nfuer_spezifikation: {lagen: 2}\n")
+    assert (A.aus_datei(p, 12).menge, A.aus_datei(p, 30).menge) == (25, 25)
+    with pytest.raises(A.AnbieterFehler):
+        A.aus_datei(p, 12, exakt=True)
+    assert not A.aus_datei(p, 10, spez={"lagen": 2}).abweichungen
+    assert "lagen" in A.aus_datei(p, 10, spez={"lagen": 4}).abweichungen[0]
+
+
+def test_aisler_upload(tmp_path):
+    from beschaffung.kicad import _hole, aisler_hochladen
+    z, rufe = tmp_path / "g.zip", []
+    z.write_bytes(b"ZIP")
+
+    def hole(url, body=None, kopf=None):
+        rufe.append(url)
+        if body:
+            assert b"ZIP" in body and b"Platine X" in body
+            return {"callback": "https://aisler.net/c", "redirect": "https://aisler.net/p/ABCDEFGH"}
+        return {"progress": 100}
+    assert aisler_hochladen(z, "Platine\r\nX", "ABCDEFGH", hole, 0) == ("ABCDEFGH", "https://aisler.net/p/ABCDEFGH")
+    assert rufe[0] == "https://aisler.net/p/ABCDEFGH/uploads.json"
+    with pytest.raises(A.AnbieterFehler):
+        _hole("https://aisler.net.example.com/")
+
+
+class LeitonAttrappe:
+    """Bildet Ablauf und Feldkennungen des Kalkulators nach (Stand der echten Antworten: 24.12.2026)."""
+
+    def __init__(self, verstellt=None, status="priced", menge=50):
+        self.verstellt, self.status, self.menge, self.werte = verstellt or {}, status, menge, {}
+
+    def __call__(self, url, body, kopf):
+        n = json.loads(body)
+        if "id" not in n:
+            return "", {}
+        if n["method"] == "initialize":
+            return json.dumps({"id": n["id"], "result": {"protocolVersion": "2025-06-18"}}), {}
+        name, arg = n["params"]["name"], n["params"]["arguments"]
+        if name == "start_calculator_session":
+            d = {"session": {"sessionId": "GEHEIM"}}
+        else:
+            self.werte = json.loads(arg["values"])
+            o = {"db:301": [2, 4, 6], "db:102": list(range(4, 12)), "db:353": [150, 125, 100], "db:354": [150, 125, 100], "db:392": [250, 200, 150],
+                 "combinedBaseMaterial": ["base-material-fr4_false_1600", "base-material-fr4_false_800", "base-material-fr4_true"]}
+            ids = {"frontend:1", "db:104", "BoardDimensions", "db:351", "db:352", "db:360", "db:370", "db:385", "db:386", "db:408", *o}
+            d = {"visibleFields": [{"id": i, "label": i, "value": self.verstellt.get(i, self.werte.get(i)), "options": [{"value": v} for v in o.get(i, [])]} for i in ids],
+                 "status": self.status, "messages": [{"text": "<p>zu groß</p>"}], "session": {"sessionId": "GEHEIM"},
+                 "priceInfo": {"orderUnitQuantity": self.menge, "orderUnitKind": "SinglePCB", "priceTotalNet": {"amount": 567.21, "currency": "EUR"}}}
+        return json.dumps({"id": n["id"], "result": {"structuredContent": d}}), {}
+
+
+def test_leiton(bedarf):
+    post, log = LeitonAttrappe(), []
+    a = A.leiton(bedarf, {"versand_fest": 8, "versandtage": 3, "fertigungsland": "DE"}, lambda *x: log.append(x) or "", post)
+    assert (a.warenwert, a.versand, a.menge, a.liefertage) == (D("567.21"), 8, 50, 19)      # 11 Arbeitstage = 16 + 3 Kalendertage
+    w = post.werte
+    assert (w["db:360"], w["db:353"], w["db:392"], w["db:102"], w["BoardDimensions"]) == ("finish-enig", 150, 250, 11, [100, 80])
+    assert w["combinedBaseMaterial"] == "base-material-fr4_false_1600" and w["db:385"] == "legend-print-white"
+    assert "GEHEIM" not in str(log)
+
+
+@pytest.mark.parametrize("attrappe,spez,text", [
+    (dict(status="enquiry"), {}, "zu groß"), (dict(verstellt={"db:408": 130}), {}, "nicht übernommen: db:408"), (dict(menge=10), {}, "Stückzahl"),
+    ({}, {"oberflaeche": "osp"}, "Oberfläche"), ({}, {"lagen": 16}, "16 Lagen"), ({}, {"dicke_mm": 1.4}, "1.4 mm"), ({}, {"min_bahn_abstand_mil": 3}, "zu fein")])
+def test_leiton_lehnt_ab(bedarf, attrappe, spez, text):
+    bedarf["spezifikation"].update(spez)
+    with pytest.raises(A.AnbieterFehler, match=text):
+        A.leiton(bedarf, {}, lambda *x: "", LeitonAttrappe(**attrappe))

@@ -1,0 +1,13 @@
+demo: true
+anbieter: Musterfertiger Nord GmbH
+land: DE
+fertigungsland: DE
+waehrung: EUR
+warenwert_netto: 389.00
+versand_netto: 9.90
+menge: 50
+liefertage: 12
+angebotsnummer: A-1001
+gueltig_bis: 2099-12-31
+bindend: true
+staffel: {10: 165.00, 25: 248.00, 50: 389.00, 100: 612.00}

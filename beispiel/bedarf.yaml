@@ -1,0 +1,27 @@
+vorgangsnummer: DEMO-2026-001
+art: leiterplatte                 # leiterplatte = Schnittstellen nutzbar; allgemein = nur erfasste Angebote
+titel: Leiterplatten für Messadapter
+begruendung: >
+  Für den Prüfstand werden 50 unbestückte Leiterplatten benötigt. Die vorhandenen Adapter sind verschlissen
+  und nicht mehr lieferbar.
+bedarfsstelle: Labor (Beispiel)
+ansprechperson: ""
+haushaltsstelle: ""
+kostenstelle: ""
+geschaetzter_auftragswert_netto: 400   # vor der Preisabfrage schätzen, gleichartige Bedarfe zusammenrechnen
+menge: 50
+max_liefertage: 21                     # Kalendertage, Fertigung und Versand
+spezifikation:
+  lagen: 4
+  laenge_mm: 100
+  breite_mm: 80
+  dicke_mm: 1.6
+  oberflaeche: enig                    # hasl_bleifrei | hasl_bleihaltig | enig | osp
+  kupfer_oz: 1
+  kupfer_innen_oz: 1
+  tg: TG150
+  loetstopplack: gruen
+  bestueckungsdruck: weiss
+  min_bahn_abstand_mil: 6
+  min_bohrung_mm: 0.3
+lieferung: {ort: Musterstadt, plz: "12345", land_iso: DE, land_name: Germany}

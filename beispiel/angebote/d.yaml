@@ -1,0 +1,11 @@
+demo: true
+anbieter: Schnellplatine Muster AG
+land: DE
+fertigungsland: DE
+waehrung: EUR
+warenwert_netto: 240.00
+versand_netto: 9.00
+menge: 50
+liefertage: 35
+abweichungen: ["2 statt 4 Lagen"]
+staffel: {5: 58.00, 50: 240.00}

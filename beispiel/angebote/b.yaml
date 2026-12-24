@@ -1,0 +1,13 @@
+demo: true
+anbieter: Beispiel PCB B.V.
+land: NL
+fertigungsland: NL
+waehrung: EUR
+warenwert_netto: 352.50
+versand_netto: 18.00
+menge: 50
+liefertage: 15
+angebotsnummer: Q-77
+gueltig_bis: 2099-12-31
+bindend: true
+staffel: {5: 118.00, 10: 139.00, 25: 215.00, 50: 352.50, 100: 640.00}

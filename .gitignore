@@ -1,0 +1,11 @@
+ausgabe/
+__pycache__/
+.pytest_cache/
+.env
+# gebautes KiCad-Paket (python3 kicad_paket.py)
+beschaffung-kicad.zip
+# echte Vorgänge und Zugangsdaten gehören nicht ins öffentliche Repository
+vorgaenge/
+zugang.env
+*.kicad_prl
+*.lck

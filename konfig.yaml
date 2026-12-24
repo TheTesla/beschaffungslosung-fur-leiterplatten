@@ -1,0 +1,78 @@
+# Einstellungen der Dienststelle. Zugangsdaten gehören NICHT hierher, sondern in Umgebungsvariablen (siehe README).
+dienststelle:
+  name: "[Name der Dienststelle]"
+  organisationseinheit: "[Referat / Sachgebiet]"
+
+vergabe:
+  # Voreinstellung für Bundesbehörden. Länder, Kommunen, Hochschulen und Zuwendungsempfänger
+  # haben eigene Grenzen: hier unbedingt den für Sie geltenden Wert und die Rechtsgrundlage eintragen.
+  direktauftrag_bis_netto: 50000
+  rechtsgrundlage: "§ 55 Abs. 2 BHO (Fassung ab 01.07.2026)"
+  eu_schwelle_netto: 140000       # 2026/2027: oberste und obere Bundesbehörden 140000, übrige Auftraggeber 216000
+  min_angebote: 3
+  nur_eu: true                    # nur Fertigung und Lieferung in der EU zulassen
+  nur_eu_begruendung: "Kurze Lieferwege, keine Einfuhrabwicklung, Fertigungsdaten verbleiben in der EU."
+
+# Lieferort für Preisabfragen aus KiCad
+lieferung: {ort: "", plz: "", land_iso: DE, land_name: Germany}
+mengen: [5, 10, 25, 50, 100]
+
+abgaben:
+  ust_satz: 19
+  zollsatz: 0                     # unbestückte Leiterplatten (HS 8534); vor Bestellung in TARIC prüfen
+  einfuhr_nebenkosten_eur: 20     # Annahme: Vorlageprovision und Zollabfertigung des Paketdienstes
+
+wertung:                          # Summe 100
+  preis: 100
+  lieferzeit: 0
+
+wechselkurse:
+  quelle: ezb                     # ezb = Tageskurs abrufen; manuell = Werte unten verwenden
+  # stand: 2026-12-23
+  # beleg: "EZB-Referenzkurs, manuell erfasst"
+  # je_euro: {USD: 0.00}
+
+# Fertiger ohne frei nutzbare Schnittstelle: 'anfragen' legt je Anbieter einen Erfassungsbogen an.
+manuelle_anbieter:
+  - {name: AISLER, land: DE, url: "https://aisler.net"}
+  - {name: Eurocircuits, land: BE, url: "https://www.eurocircuits.com"}
+  - {name: Multi Circuit Boards, land: DE, url: "https://www.multi-circuit-boards.eu"}
+  - {name: Beta LAYOUT, land: DE, url: "https://www.beta-layout.com"}
+  - {name: Würth Elektronik, land: DE, url: "https://www.we-online.com"}
+
+anbieter:
+  leiton:                         # Preisabfrage ohne Registrierung; Preise unverbindlich
+    aktiv: true
+    name: LeitOn
+    land: DE
+    fertigungsland: DE            # laut Website Prototypen aus dem Hauptwerk in Deutschland, Serien teils Asien: bestätigen lassen
+    versand_fest: 8.00            # UPS Standard Deutschland laut Website; nicht im Onlinepreis enthalten
+    versandtage: 3
+  aisler:                         # deutscher Fertiger; MCP-Zugang mit AISLER-Konto (OAuth)
+    aktiv: false                  # Preiswerkzeug für reine Leiterplatten ist nicht belegt: zuerst Werkzeugliste prüfen
+    typ: mcp
+    name: AISLER
+    url: https://aisler.net/mcp
+    token_umgebung: AISLER_TOKEN
+    land: DE
+    waehrung: EUR
+    # Schema anzeigen: python3 -m beschaffung mcp-werkzeuge https://aisler.net/mcp --token-umgebung AISLER_TOKEN
+    # fertigungsland: ?
+    # werkzeug: ?
+    # argumente: {feldname: "{laenge_mm}"}   # Platzhalter: menge sowie alle Felder aus spezifikation und lieferung
+    # felder: {warenwert: ?, versand: ?, liefertage: ?}
+  pcbway:                         # Schlüssel: PCBWAY_API_KEY (Partnerzugang, Freischaltung durch PCBWay)
+    aktiv: false
+    name: PCBWay
+    land: CN
+    waehrung: USD
+    versandart: 1                 # 1 = DHL
+  jlcpcb:                         # Schlüssel: JLCPCB_APP_ID, JLCPCB_ACCESS_KEY, JLCPCB_SECRET_KEY
+    aktiv: false
+    name: JLCPCB
+    land: CN
+    waehrung: USD                 # bitte anhand der Dokumentation bestätigen
+    # Codes und Antwortfelder stehen nur im freigeschalteten Portal api.jlcpcb.com. Bewusst nicht vorbelegt.
+    codes: {}                     # z. B. {orderType: ?, loetstopplack: {gruen: ?}, oberflaeche: {hasl_bleifrei: ?}}
+    felder: {}                    # z. B. {warenwert: ?, versand: ?, liefertage: ?}
+    versandtage: 0                # Transporttage, falls die Antwort nur Fertigungstage nennt

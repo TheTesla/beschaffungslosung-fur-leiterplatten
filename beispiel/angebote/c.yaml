@@ -1,0 +1,12 @@
+demo: true
+anbieter: Fiktiv Circuits Ltd.
+land: CN
+fertigungsland: CN
+waehrung: USD
+warenwert_netto: 298.00
+versand_netto: 46.00
+menge: 50
+liefertage: 14
+angebotsnummer: FC-3
+gueltig_bis: 2099-12-31
+staffel: {5: 62.00, 10: 74.00, 25: 160.00, 50: 298.00, 100: 455.00}
